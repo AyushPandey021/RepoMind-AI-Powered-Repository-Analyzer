@@ -1,0 +1,202 @@
+"""Code intelligence, search, graph and impact endpoints."""
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.db.session import get_db
+from app.graph.service import RepoGraph, match_http_calls_to_endpoints
+from app.models.models import (
+    ApiEndpoint,
+    CodeSymbol,
+    DatabaseModel,
+    RepositoryFile,
+    RepositoryVersion,
+    User,
+)
+
+router = APIRouter(prefix="/repos/{repo_id}", tags=["intelligence"])
+
+
+def _latest_version(db: Session, repo_id: str) -> RepositoryVersion:
+    version = db.scalar(
+        select(RepositoryVersion).where(RepositoryVersion.repository_id == repo_id)
+        .order_by(RepositoryVersion.created_at.desc()).limit(1)
+    )
+    if version is None or version.status.value != "ready":
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Repository is not indexed yet (or indexing failed)")
+    return version
+
+
+class SymbolOut(BaseModel):
+    id: str
+    name: str
+    kind: str
+    line_start: int
+    line_end: int
+    signature: str
+    parent_name: str
+    file_path: str
+    language: str
+
+
+class EndpointOut(BaseModel):
+    id: str
+    method: str
+    path: str
+    framework: str
+    line_start: int
+    file_path: str
+    file_id: str
+
+
+class ModelOut(BaseModel):
+    id: str
+    name: str
+    table_name: str
+    orm: str
+    columns: list
+    line_start: int
+    file_path: str
+
+
+@router.get("/symbols", response_model=list[SymbolOut])
+def list_symbols(repo_id: str, kind: str | None = None, q: str | None = None,
+                 limit: int = Query(200, le=1000),
+                 user: User = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> list[SymbolOut]:
+    version = _latest_version(db, repo_id)
+    stmt = (select(CodeSymbol, RepositoryFile)
+            .join(RepositoryFile, CodeSymbol.file_id == RepositoryFile.id)
+            .where(RepositoryFile.version_id == version.id))
+    if kind:
+        stmt = stmt.where(CodeSymbol.kind == kind)
+    if q:
+        stmt = stmt.where(CodeSymbol.name.ilike(f"%{q}%"))
+    rows = db.execute(stmt.limit(limit)).all()
+    return [SymbolOut(
+        id=s.id, name=s.name, kind=s.kind, line_start=s.line_start, line_end=s.line_end,
+        signature=s.signature, parent_name=s.parent_name, file_path=f.path, language=f.language,
+    ) for s, f in rows]
+
+
+@router.get("/endpoints", response_model=list[EndpointOut])
+def list_endpoints(repo_id: str, user: User = Depends(get_current_user),
+                   db: Session = Depends(get_db)) -> list[EndpointOut]:
+    version = _latest_version(db, repo_id)
+    rows = db.execute(
+        select(ApiEndpoint, RepositoryFile)
+        .join(RepositoryFile, ApiEndpoint.file_id == RepositoryFile.id)
+        .where(ApiEndpoint.version_id == version.id)
+        .order_by(ApiEndpoint.path)
+    ).all()
+    return [EndpointOut(
+        id=e.id, method=e.method, path=e.path, framework=e.framework,
+        line_start=e.line_start, file_path=f.path, file_id=f.id,
+    ) for e, f in rows]
+
+
+@router.get("/models", response_model=list[ModelOut])
+def list_models(repo_id: str, user: User = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> list[ModelOut]:
+    version = _latest_version(db, repo_id)
+    rows = db.execute(
+        select(DatabaseModel, RepositoryFile)
+        .join(RepositoryFile, DatabaseModel.file_id == RepositoryFile.id)
+        .where(DatabaseModel.version_id == version.id)
+    ).all()
+    return [ModelOut(
+        id=m.id, name=m.name, table_name=m.table_name, orm=m.orm, columns=m.columns or [],
+        line_start=m.line_start, file_path=f.path,
+    ) for m, f in rows]
+
+
+@router.get("/search")
+def search(repo_id: str, q: str = Query(min_length=2, max_length=200),
+           user: User = Depends(get_current_user),
+           db: Session = Depends(get_db)) -> dict:
+    """Hybrid deterministic search: symbols + file paths + file content."""
+    version = _latest_version(db, repo_id)
+    symbol_hits = db.execute(
+        select(CodeSymbol, RepositoryFile)
+        .join(RepositoryFile, CodeSymbol.file_id == RepositoryFile.id)
+        .where(RepositoryFile.version_id == version.id,
+               or_(CodeSymbol.name.ilike(f"%{q}%"), CodeSymbol.signature.ilike(f"%{q}%")))
+        .limit(25)
+    ).all()
+    path_hits = db.scalars(
+        select(RepositoryFile).where(RepositoryFile.version_id == version.id,
+                                     RepositoryFile.path.ilike(f"%{q}%")).limit(15)
+    ).all()
+    content_hits = db.scalars(
+        select(RepositoryFile).where(RepositoryFile.version_id == version.id,
+                                     RepositoryFile.content.ilike(f"%{q}%")).limit(15)
+    ).all()
+    path_ids = {f.id for f in path_hits}
+    files_out = [{"id": f.id, "path": f.path, "language": f.language} for f in path_hits]
+    files_out += [{"id": f.id, "path": f.path, "language": f.language}
+                  for f in content_hits if f.id not in path_ids]
+    return {
+        "query": q,
+        "symbols": [{"name": s.name, "kind": s.kind, "file_path": f.path,
+                     "line": s.line_start, "signature": s.signature}
+                    for s, f in symbol_hits],
+        "files": files_out,
+    }
+
+
+@router.get("/graph")
+def architecture_graph(repo_id: str, user: User = Depends(get_current_user),
+                       db: Session = Depends(get_db)) -> dict:
+    version = _latest_version(db, repo_id)
+    graph = RepoGraph(version.id, db)
+    payload = graph.architecture_payload()
+    payload["flow_frontend_backend"] = match_http_calls_to_endpoints(db, version.id)
+    return payload
+
+
+@router.get("/impact/{file_path:path}")
+def impact(repo_id: str, file_path: str, user: User = Depends(get_current_user),
+           db: Session = Depends(get_db)) -> dict:
+    version = _latest_version(db, repo_id)
+    graph = RepoGraph(version.id, db)
+    if file_path not in graph.g:
+        raise HTTPException(status.HTTP_404_NOT_FOUND,
+                            f"File '{file_path}' is not part of the dependency graph")
+    summary = graph.impact_summary(file_path)
+    # related tests: test files whose imports reach the target
+    related_tests = [p for p in graph.dependents_of(file_path, transitive=True)
+                     if graph.g.nodes[p].get("is_test")]
+    summary["related_tests"] = related_tests
+    endpoints = db.execute(
+        select(ApiEndpoint, RepositoryFile)
+        .join(RepositoryFile, ApiEndpoint.file_id == RepositoryFile.id)
+        .where(ApiEndpoint.version_id == version.id,
+               RepositoryFile.path == file_path)
+    ).all()
+    summary["endpoints_in_file"] = [
+        {"method": e.method, "path": e.path, "file_path": f.path} for e, f in endpoints]
+    return summary
+
+
+@router.get("/stats")
+def repo_stats(repo_id: str, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)) -> dict:
+    version = _latest_version(db, repo_id)
+    files = db.scalar(select(func.count()).select_from(RepositoryFile)
+                      .where(RepositoryFile.version_id == version.id))
+    symbols = db.scalar(select(func.count()).select_from(CodeSymbol)
+                        .join(RepositoryFile, CodeSymbol.file_id == RepositoryFile.id)
+                        .where(RepositoryFile.version_id == version.id))
+    endpoints = db.scalar(select(func.count()).select_from(ApiEndpoint)
+                          .where(ApiEndpoint.version_id == version.id))
+    models = db.scalar(select(func.count()).select_from(DatabaseModel)
+                       .where(DatabaseModel.version_id == version.id))
+    test_files = db.scalar(select(func.count()).select_from(RepositoryFile)
+                           .where(RepositoryFile.version_id == version.id,
+                                  RepositoryFile.is_test.is_(True)))
+    graph = RepoGraph(version.id, db)
+    return {"files": files, "symbols": symbols, "endpoints": endpoints,
+            "models": models, "test_files": test_files, "layers": graph.layer_stats()}

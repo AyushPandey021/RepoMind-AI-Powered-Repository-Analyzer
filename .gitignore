@@ -42,3 +42,10 @@ Thumbs.db
 
 # Build artifacts
 *.log
+
+# SQLite databases
+*.db
+*.sqlite3
+
+# TS build cache
+*.tsbuildinfo

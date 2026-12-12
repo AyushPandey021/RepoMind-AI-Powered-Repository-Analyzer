@@ -1,0 +1,124 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
+import { assistantApi } from '../api/endpoints'
+import type { AssistantAnswer } from '../api/types'
+import { Button, Card, ErrorBanner, Input, Spinner } from '../components/ui'
+
+interface Turn {
+  question: string
+  answer?: AssistantAnswer
+  error?: string
+}
+
+function Citations({ answer }: { answer: AssistantAnswer }) {
+  if (!answer.citations.length) return null
+  return (
+    <div className="mt-3 border-t border-slate-800 pt-2">
+      <p className="text-xs font-medium text-slate-500">Sources</p>
+      <ul className="mt-1 space-y-0.5">
+        {answer.citations.map((c, i) => (
+          <li key={i} className="font-mono text-xs text-sky-400">
+            {c.file_path}
+            {c.line != null ? `:${c.line}` : ''}
+          </li>
+        ))}
+      </ul>
+      {answer.dropped_citations.length > 0 && (
+        <p className="mt-1 text-xs text-amber-500">
+          {answer.dropped_citations.length} reference(s) could not be verified against the index and were removed.
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function AssistantView() {
+  const { repoId = '' } = useParams()
+  const [question, setQuestion] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [turns, setTurns] = useState<Turn[]>([])
+
+  const providers = useQuery({
+    queryKey: ['assistant-providers'],
+    queryFn: assistantApi.providerStatus,
+  })
+
+  const anyConfigured = providers.data
+    ? Object.values(providers.data).some((p) => p.configured)
+    : true
+
+  async function ask(e: React.FormEvent) {
+    e.preventDefault()
+    const q = question.trim()
+    if (!q || busy) return
+    setQuestion('')
+    setTurns((t) => [...t, { question: q }])
+    setBusy(true)
+    try {
+      const answer = await assistantApi.ask(repoId, q)
+      setTurns((t) => [...t.slice(0, -1), { question: q, answer }])
+    } catch (err) {
+      setTurns((t) => [
+        ...t.slice(0, -1),
+        { question: q, error: err instanceof Error ? err.message : 'Request failed' },
+      ])
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col gap-4">
+      {providers.isSuccess && !anyConfigured && (
+        <div className="rounded-md border border-amber-800/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-300">
+          No AI providers are configured. Configure a provider in Settings to enable AI answers.
+          Static code intelligence features remain fully available.
+        </div>
+      )}
+      <Card className="flex-1 overflow-y-auto">
+        {turns.length === 0 ? (
+          <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
+            Ask a question about this repository, e.g. "How does authentication work?"
+            or "Where is the user registration API implemented?"
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {turns.map((turn, i) => (
+              <div key={i} className="space-y-1">
+                <p className="text-sm font-medium text-slate-300">{turn.question}</p>
+                {turn.error && <ErrorBanner message={turn.error} />}
+                {turn.answer && (
+                  <div className="rounded-md bg-slate-900/60 p-3">
+                    <p className="whitespace-pre-wrap text-sm text-slate-200">{turn.answer.answer}</p>
+                    <Citations answer={turn.answer} />
+                    {turn.answer.uncertainty_note && (
+                      <p className="mt-2 text-xs text-amber-500">{turn.answer.uncertainty_note}</p>
+                    )}
+                    <p className="mt-2 text-xs text-slate-600">
+                      {turn.answer.provider} / {turn.answer.model} &middot; {turn.answer.latency_ms} ms
+                    </p>
+                  </div>
+                )}
+              </div>
+            ))}
+            {busy && (
+              <div className="flex items-center gap-2 text-sm text-slate-500">
+                <Spinner /> Retrieving context and generating answer...
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+      <form onSubmit={ask} className="flex gap-2">
+        <Input
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="Ask about this repository..."
+          className="flex-1"
+        />
+        <Button type="submit" disabled={busy || !question.trim()}>Ask</Button>
+      </form>
+    </div>
+  )
+}

@@ -1,0 +1,113 @@
+export interface Repository {
+  id: string
+  github_url: string
+  repo_owner: string
+  repo_name: string
+  display_name: string
+  description: string
+  primary_language: string
+  languages: Record<string, number>
+  frameworks: string[]
+  cloud_ai_allowed: boolean
+  status: string
+  file_count: number
+  created_at: string
+}
+
+export interface JobStatus {
+  id: string
+  status: string
+  stage: string
+  progress: number
+  error_message: string
+}
+
+export interface FileNode {
+  id: string
+  path: string
+  language: string
+  size_bytes: number
+  is_test: boolean
+  is_config: boolean
+  layer: string
+}
+
+export interface Symbol {
+  id: string
+  name: string
+  kind: string
+  line_start: number
+  line_end: number
+  signature: string
+  parent_name: string
+  file_path: string
+  language: string
+}
+
+export interface Endpoint {
+  id: string
+  method: string
+  path: string
+  framework: string
+  line_start: number
+  file_path: string
+  file_id: string
+}
+
+export interface DbModel {
+  id: string
+  name: string
+  table_name: string
+  orm: string
+  columns: { name: string; type: string }[]
+  line_start: number
+  file_path: string
+}
+
+export interface GraphPayload {
+  nodes: { id: string; file_id: string; language: string; layer: string; is_test: boolean }[]
+  edges: { source: string; target: string; evidence: string }[]
+  truncated: boolean
+  flow_frontend_backend: {
+    frontend_file: string
+    endpoint_method: string
+    endpoint_path: string
+    endpoint_file_id: string
+  }[]
+}
+
+export interface ImpactReport {
+  file_path: string
+  direct_dependents: string[]
+  indirect_dependents: string[]
+  total_affected: number
+  direct_dependencies: string[]
+  related_tests: string[]
+  endpoints_in_file: { method: string; path: string; file_path: string }[]
+}
+
+export interface SearchResults {
+  query: string
+  symbols: { name: string; kind: string; file_path: string; line: number; signature: string }[]
+  files: { id: string; path: string; language: string }[]
+}
+
+export interface AssistantAnswer {
+  answer: string
+  citations: { file_path: string; line: number | null }[]
+  dropped_citations: { file_path: string; line: number | null }[]
+  provider: string
+  model: string
+  uncertainty_note: string
+  latency_ms: number
+  context_files: string[]
+}
+
+export interface RepoStats {
+  files: number
+  symbols: number
+  endpoints: number
+  models: number
+  test_files: number
+  layers: Record<string, number>
+}
