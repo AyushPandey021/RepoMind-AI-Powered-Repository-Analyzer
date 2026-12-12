@@ -1,8 +1,8 @@
-import { Fragment, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { Fragment, useState, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { intelApi } from '../api/endpoints'
-import { Card, Spinner } from '../components/ui'
+import { Card, Spinner, copyText } from '../components/ui'
 import type { DocSection } from '../api/types'
 
 /** Minimal markdown renderer for generated docs: headings, bullets, tables, inline code/bold. */
@@ -88,6 +88,8 @@ function Markdown({ text }: { text: string }) {
 
 export function DocsView() {
   const { repoId = '' } = useParams()
+  const queryClient = useQueryClient()
+  const [query, setQuery] = useState('')
   const docs = useQuery({
     queryKey: ['docs', repoId],
     queryFn: () => intelApi.docs(repoId),
@@ -98,15 +100,51 @@ export function DocsView() {
   if (docs.isError)
     return <p className="text-sm text-muted">Documentation becomes available after indexing completes.</p>
 
+  const q = query.trim().toLowerCase()
+  const visible = docs.data!.sections.filter(
+    (s) => !q || s.title.toLowerCase().includes(q) || s.markdown.toLowerCase().includes(q),
+  )
+
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted">
-        Generated deterministically from the indexed repository — every statement traces back to
-        indexed facts. Last generated for snapshot {docs.data!.generated_at_version.slice(0, 8)}.
-      </p>
-      {docs.data!.sections.map((section: DocSection) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search documentation..."
+          className="w-full max-w-xs rounded-md border border-surface-border bg-surface px-3 py-1.5 text-xs text-content placeholder-content-faint focus:border-accent focus:outline-none"
+        />
+        <button
+          onClick={() => {
+            void queryClient.invalidateQueries({ queryKey: ['docs', repoId] })
+            void queryClient.refetchQueries({ queryKey: ['docs', repoId] })
+          }}
+          disabled={docs.isFetching}
+          className="rounded-md border border-surface-border px-2.5 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-content disabled:opacity-50"
+        >
+          {docs.isFetching ? 'Regenerating...' : 'Regenerate'}
+        </button>
+        <span className="ml-auto text-xs text-muted">
+          Deterministic — every statement traces back to indexed facts. Snapshot{' '}
+          {docs.data!.generated_at_version.slice(0, 8)}.
+        </span>
+      </div>
+      {visible.length === 0 && (
+        <p className="rounded-lg border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          No documentation sections match &quot;{query}&quot;.
+        </p>
+      )}
+      {visible.map((section: DocSection) => (
         <Card key={section.title}>
-          <h2 className="mb-3 text-base font-semibold text-content">{section.title}</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-content">{section.title}</h2>
+            <button
+              onClick={() => void copyText(section.markdown, 'Section copied')}
+              className="shrink-0 rounded px-1.5 py-0.5 text-[11px] text-faint transition-colors hover:bg-surface hover:text-content"
+            >
+              Copy
+            </button>
+          </div>
           <Markdown text={section.markdown} />
         </Card>
       ))}

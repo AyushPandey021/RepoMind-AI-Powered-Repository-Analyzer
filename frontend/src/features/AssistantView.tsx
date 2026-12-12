@@ -1,7 +1,7 @@
 import { isValidElement, useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import { assistantApi, repoApi } from "../api/endpoints";
 import type { AssistantAnswer } from "../api/types";
@@ -311,6 +311,8 @@ const markdownComponents = {
 /* ------------------------------------------------------------------ */
 
 function Citations({ answer }: { answer: AssistantAnswer }) {
+  const { repoId } = useParams();
+  const navigate = useNavigate();
   if (!answer.citations.length) return null;
   return (
     <div className="mt-4 border-t border-surface-border pt-3">
@@ -319,15 +321,23 @@ function Citations({ answer }: { answer: AssistantAnswer }) {
       </p>
       <ul className="flex flex-wrap gap-1.5">
         {answer.citations.map((c, i) => (
-          <li
-            key={i}
-            className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-surface-border bg-surface px-2 py-1 font-mono text-[11px] text-sky-700 dark:text-sky-300"
-          >
-            <FileIcon />
-            <span className="truncate">
-              {c.file_path}
-              {c.line != null ? `:${c.line}` : ""}
-            </span>
+          <li key={i}>
+            <button
+              type="button"
+              title={`Open ${c.file_path}${c.line != null ? ` (line ${c.line})` : ""}`}
+              onClick={() =>
+                navigate(
+                  `/repos/${repoId}/files?file=${encodeURIComponent(c.file_path)}`,
+                )
+              }
+              className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-surface-border bg-surface px-2 py-1 font-mono text-[11px] text-sky-700 transition-colors hover:border-sky-400 hover:text-sky-600 dark:text-sky-300"
+            >
+              <FileIcon />
+              <span className="truncate">
+                {c.file_path}
+                {c.line != null ? `:${c.line}` : ""}
+              </span>
+            </button>
           </li>
         ))}
       </ul>
@@ -719,8 +729,20 @@ export function AssistantView() {
                 </span>
               </Button>
             </form>
-            <p className="mt-1.5 px-1 text-[11px] text-faint">
-              Enter to send &middot; Shift+Enter for a new line
+            <p className="mt-1.5 flex items-center justify-between px-1 text-[11px] text-faint">
+              <span>Enter to send &middot; Shift+Enter for a new line</span>
+              {turns.length > 0 && !busy && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTurns([]);
+                    setEditingIndex(null);
+                  }}
+                  className="font-medium text-faint transition-colors hover:text-content"
+                >
+                  Clear chat
+                </button>
+              )}
             </p>
           </div>
         </div>

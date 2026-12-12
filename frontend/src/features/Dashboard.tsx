@@ -3,7 +3,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { repoApi } from '../api/endpoints'
 import type { Repository } from '../api/types'
-import { Button, Card, ErrorBanner, Input, Spinner, StatusBadge } from '../components/ui'
+import {
+  Button, Card, Chip, EmptyState, ErrorBanner, Input, SkeletonCard, Skeleton, StatusBadge,
+} from '../components/ui'
+import { toast } from '../stores/toastStore'
 
 function AddRepositoryForm() {
   const [url, setUrl] = useState('')
@@ -16,6 +19,7 @@ function AddRepositoryForm() {
     mutationFn: () => repoApi.create(url, cloudAi),
     onSuccess: (repo) => {
       void queryClient.invalidateQueries({ queryKey: ['repositories'] })
+      toast('Repository added — analysis started', 'success')
       navigate(`/repos/${repo.id}`)
     },
     onError: (err) => setError(err instanceof Error ? err.message : 'Failed to add repository'),
@@ -29,7 +33,7 @@ function AddRepositoryForm() {
       </p>
       {error && <div className="mb-3"><ErrorBanner message={error} /></div>}
       <form
-        className="flex gap-2"
+        className="flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => { e.preventDefault(); setError(''); create.mutate() }}
       >
         <Input
@@ -37,7 +41,7 @@ function AddRepositoryForm() {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
-        <Button type="submit" disabled={create.isPending || url.length < 10}>
+        <Button type="submit" disabled={create.isPending || url.length < 10} className="shrink-0">
           {create.isPending ? 'Adding...' : 'Analyze Repository'}
         </Button>
       </form>
@@ -61,37 +65,45 @@ function RepositoryRow({ repo }: { repo: Repository }) {
   const queryClient = useQueryClient()
   const remove = useMutation({
     mutationFn: () => repoApi.remove(repo.id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['repositories'] })
+      toast(`Removed ${repo.display_name}`, 'success')
+    },
+    onError: () => toast('Could not remove the repository', 'error'),
   })
   const reanalyze = useMutation({
     mutationFn: () => repoApi.reanalyze(repo.id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['repositories'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['repositories'] })
+      toast(`Re-analysis started for ${repo.display_name}`, 'success')
+    },
+    onError: () => toast('Could not start re-analysis', 'error'),
   })
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-surface-border bg-surface-raised px-5 py-4">
+    <div className="group flex flex-col gap-4 rounded-lg border border-surface-border bg-surface-raised px-5 py-4 transition-all motion-safe:duration-150 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <Link to={`/repos/${repo.id}`} className="font-medium text-content hover:text-accent">
+        <Link to={`/repos/${repo.id}`} className="font-medium text-content transition-colors hover:text-accent">
           {repo.display_name}
         </Link>
         <p className="mt-0.5 truncate text-xs text-muted">
           {repo.description || 'No description'}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <StatusBadge status={repo.status} />
-          {repo.primary_language && <span>{repo.primary_language}</span>}
-          {repo.file_count > 0 && <span>{repo.file_count} files</span>}
+          {repo.primary_language && <Chip>{repo.primary_language}</Chip>}
+          {repo.file_count > 0 && <span>{repo.file_count.toLocaleString()} files</span>}
           {repo.frameworks.slice(0, 4).map((f) => (
-            <span key={f} className="rounded bg-surface-border px-1.5 py-0.5 text-muted">{f}</span>
+            <Chip key={f}>{f}</Chip>
           ))}
         </div>
       </div>
-      <div className="ml-4 flex shrink-0 gap-2">
+      <div className="flex shrink-0 gap-2">
         <Button variant="secondary" onClick={() => reanalyze.mutate()} disabled={reanalyze.isPending}>
-          Re-analyze
+          {reanalyze.isPending ? 'Starting...' : 'Re-analyze'}
         </Button>
         <Button variant="danger" onClick={() => remove.mutate()} disabled={remove.isPending}>
-          Remove
+          {remove.isPending ? 'Removing...' : 'Remove'}
         </Button>
       </div>
     </div>
@@ -114,14 +126,14 @@ export default function Dashboard() {
   })
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-8">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-content">Repositories</h1>
+          <h1 className="text-xl font-bold tracking-tight text-content">Repositories</h1>
           <p className="text-sm text-muted">Index and analyze your codebases</p>
         </div>
-        {repos.data && repos.data.length > 0 && (
-          <div className="w-64">
+        {repos.data && repos.data.length > 3 && (
+          <div className="w-full sm:w-72">
             <Input
               placeholder="Filter by name, language, framework..."
               value={filter}
@@ -131,17 +143,29 @@ export default function Dashboard() {
         )}
       </div>
       <AddRepositoryForm />
-      {repos.isLoading && <Spinner label="Loading repositories..." />}
+
+      {repos.isLoading && (
+        <div className="space-y-3">
+          <Skeleton className="h-4 w-40" />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      )}
+
       {repos.data && repos.data.length === 0 && (
-        <p className="rounded-lg border border-dashed border-surface-border p-8 text-center text-sm text-muted">
-          No repositories yet. Add one above to get started.
-        </p>
+        <EmptyState
+          title="No repositories yet"
+          hint="Add a public GitHub repository above to index its code, explore the architecture and ask AI questions about it."
+        />
       )}
+
       {repos.data && repos.data.length > 0 && filtered.length === 0 && (
-        <p className="rounded-lg border border-dashed border-surface-border p-8 text-center text-sm text-muted">
-          No repositories match &quot;{filter}&quot;.
-        </p>
+        <EmptyState
+          title={`No repositories match "${filter}"`}
+          hint="Try a different name, language or framework."
+        />
       )}
+
       <div className="space-y-3">
         {filtered.map((repo) => <RepositoryRow key={repo.id} repo={repo} />)}
       </div>

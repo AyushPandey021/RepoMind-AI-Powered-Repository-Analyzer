@@ -14,6 +14,11 @@ export function TestsView() {
     retry: false,
   })
   const tree = useQuery({ queryKey: ['tree', repoId], queryFn: () => repoApi.tree(repoId), retry: false })
+  const meta = useQuery({
+    queryKey: ['repo-metadata', repoId],
+    queryFn: () => intelApi.metadata(repoId),
+    retry: false,
+  })
   const [requested, setRequested] = useState('')
   const recommendation = useQuery({
     queryKey: ['test-rec', repoId, requested],
@@ -31,6 +36,19 @@ export function TestsView() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>Detection is static — tests shown here are found in the repository, not executed by RepoMind.</span>
+        {meta.data && meta.data.test_frameworks.length > 0 && (
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="text-faint">Detected frameworks:</span>
+            {meta.data.test_frameworks.map((tf) => (
+              <span key={tf} className="rounded bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-medium text-purple-600 dark:text-purple-300">
+                {tf}
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <h3 className="mb-3 text-sm font-semibold text-content">
@@ -115,9 +133,12 @@ export function TestsView() {
         <Card>
           <div className="mb-2 flex items-center justify-between">
             <h4 className="font-mono text-xs text-sky-600 dark:text-sky-300">{rec.file_path}</h4>
-            <span className="text-xs text-faint">
-              {rec.provider ? `${rec.provider} / ${rec.model} · ${rec.latency_ms} ms` : ''}
+            <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+              AI suggestion — not executed
             </span>
+          </div>
+          <div className="mb-2 text-right text-xs text-faint">
+            {rec.provider ? `${rec.provider} / ${rec.model} · ${rec.latency_ms} ms` : ''}
           </div>
           {rec.uncertainty_note && (
             <p className="mb-2 text-xs text-amber-500">{rec.uncertainty_note}</p>
