@@ -15,14 +15,16 @@ from app.ai.providers.ollama_provider import OllamaProvider
 from app.ai.providers.openai_compat import GroqProvider, MistralProvider, OpenAIProvider
 from app.core.config import settings
 
-# task_type -> preferred provider order (first available wins)
+# task_type -> preferred provider order (first available wins).
+# Interactive/chat tasks prefer the local provider (privacy, no per-token cost);
+# heavier analysis tasks prefer fast cloud inference with local fallback.
 TASK_POLICY: dict[str, list[str]] = {
     "explain_function": ["ollama", "groq", "gemini", "mistral", "openai"],
-    "architecture_summary": ["gemini", "openai", "groq", "mistral", "ollama"],
-    "impact_analysis": ["gemini", "openai", "ollama", "groq", "mistral"],
-    "assistant": ["ollama", "gemini", "groq", "openai", "mistral"],
-    "test_recommendation": ["ollama", "groq", "gemini", "openai", "mistral"],
-    "summarize": ["ollama", "groq", "gemini", "mistral", "openai"],
+    "architecture_summary": ["gemini", "openai", "groq", "ollama", "mistral"],
+    "impact_analysis": ["gemini", "openai", "groq", "ollama", "mistral"],
+    "assistant": ["ollama", "groq", "gemini", "openai", "mistral"],
+    "test_recommendation": ["groq", "ollama", "gemini", "openai", "mistral"],
+    "summarize": ["groq", "ollama", "gemini", "mistral", "openai"],
 }
 
 

@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    # llama-3.3-70b-versatile was retired by Groq; override with GROQ_MODEL if needed
+    groq_model: str = "llama-3.1-8b-instant"
     mistral_api_key: str = ""
     mistral_model: str = "mistral-small-latest"
 
