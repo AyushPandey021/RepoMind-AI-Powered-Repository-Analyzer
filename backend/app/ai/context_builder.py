@@ -55,6 +55,16 @@ def _is_entry_pointish(path: str) -> bool:
     return name.rsplit(".", 1)[0] in {"index", "main", "app", "server", "entry"}
 
 
+_OVERVIEW_RE = re.compile(
+    r"\b(about|overview|summar\w*|technolog\w*|languages?|stack|frameworks?|"
+    r"apis?|endpoints?|workflow|purpose|structure|whats?|what is)\b", re.I)
+
+
+def is_overview_question(question: str) -> bool:
+    """Questions asking about the whole repository rather than one symbol."""
+    return bool(_OVERVIEW_RE.search(question))
+
+
 @dataclass
 class CodeChunk:
     file_path: str
@@ -132,6 +142,17 @@ def find_relevant_files(db: Session, version_id: str, question: str) -> list[Cod
             if _is_entry_pointish(f.path):
                 score += 0.5
             chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", score)
+
+    # 4. overview questions: README grounds "what is this repo / technologies" answers
+    if is_overview_question(question):
+        readmes = db.scalars(
+            select(RepositoryFile).where(RepositoryFile.version_id == version_id,
+                                         RepositoryFile.path.ilike("%readme%")).limit(2)
+        ).all()
+        for f in readmes:
+            key = (f.path, 1)
+            if key not in chunks:
+                chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", 4.0)
 
     ranked = sorted(chunks.values(), key=lambda c: -c.score)
     return ranked[: settings.assistant_max_chunks]

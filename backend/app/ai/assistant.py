@@ -17,7 +17,8 @@ from app.ai.context_builder import build_context, sanitize_question
 from app.ai.prompts.prompts import ASSISTANT_SYSTEM_PROMPT
 from app.ai.providers.base import ChatMessage
 from app.ai.router.model_router import model_router
-from app.models.models import AiUsageLog, AnalysisResult, Repository, RepositoryFile
+from app.models.models import (AiUsageLog, AnalysisResult, ApiEndpoint, DatabaseModel,
+                               Repository, RepositoryFile)
 
 _CITATION_RE = re.compile(
     r"`?([\w./\-]+\.(?:py|js|jsx|ts|tsx|mjs|go|rs|rb|java|php|cs|vue|sql))`?(?::(\d+))?"
@@ -60,11 +61,45 @@ def validate_citations(answer: str, valid_paths: set[str]) -> tuple[list[dict], 
     return kept, dropped, note
 
 
+def _repo_metadata(db: Session, repo: Repository, version_id: str) -> str:
+    """Facts extracted by the indexer: description, languages, frameworks, APIs, models."""
+    lines = [f"Repository: {repo.repo_owner}/{repo.repo_name}",
+             f"GitHub URL: {repo.github_url}"]
+    if repo.display_name:
+        lines.append(f"Name: {repo.display_name}")
+    if repo.description:
+        lines.append(f"Description: {repo.description}")
+    if repo.primary_language:
+        lines.append(f"Primary language: {repo.primary_language}")
+    if repo.languages:
+        langs = ", ".join(f"{k} ({v})" if isinstance(v, (int, float)) else str(k)
+                          for k, v in repo.languages.items())
+        lines.append(f"Languages: {langs}")
+    if repo.frameworks:
+        lines.append(f"Frameworks/libraries: {', '.join(str(x) for x in repo.frameworks)}")
+    endpoints = db.scalars(
+        select(ApiEndpoint).where(ApiEndpoint.version_id == version_id).limit(30)).all()
+    if endpoints:
+        eps = "; ".join(f"{e.method} {e.path}" + (f" ({e.framework})" if e.framework else "")
+                        for e in endpoints)
+        lines.append(f"API endpoints: {eps}")
+    models = db.scalars(
+        select(DatabaseModel).where(DatabaseModel.version_id == version_id).limit(15)).all()
+    if models:
+        mods = ", ".join(m.name + (f" (table: {m.table_name})" if m.table_name else "")
+                         for m in models)
+        lines.append(f"Data models: {mods}")
+    return "\n".join(lines)
+
+
 def answer_question(db: Session, repo: Repository, version_id: str,
                     question: str, session_id: str | None = None,
                     user_id: str | None = None) -> AssistantAnswer:
     question = sanitize_question(question)
     chunks, context = build_context(db, version_id, question)
+
+    metadata = _repo_metadata(db, repo, version_id)
+    context = f"<repo-metadata>\n{metadata}\n</repo-metadata>\n\n{context}" if metadata else context
 
     messages = [
         ChatMessage(role="system", content=ASSISTANT_SYSTEM_PROMPT),
