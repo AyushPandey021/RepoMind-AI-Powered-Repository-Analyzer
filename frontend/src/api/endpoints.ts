@@ -2,6 +2,7 @@ import { api } from './client'
 import type {
   AssistantAnswer,
   DbModel,
+  DocsPayload,
   Endpoint,
   FileNode,
   GraphPayload,
@@ -11,6 +12,8 @@ import type {
   RepoStats,
   SearchResults,
   Symbol,
+  TestInventory,
+  TestRecommendation,
 } from './types'
 
 export const authApi = {
@@ -47,10 +50,14 @@ export const intelApi = {
   models: (id: string) => api.get<DbModel[]>(`/api/v1/repos/${id}/models`),
   stats: (id: string) => api.get<RepoStats>(`/api/v1/repos/${id}/stats`),
   graph: (id: string) => api.get<GraphPayload>(`/api/v1/repos/${id}/graph`),
-  impact: (id: string, path: string) =>
-    api.get<ImpactReport>(`/api/v1/repos/${id}/impact/${encodeURIComponent(path)}`),
+  impact: (id: string, path: string, explain = false) =>
+    api.get<ImpactReport>(`/api/v1/repos/${id}/impact/${encodeURIComponent(path)}?explain=${explain}`),
   search: (id: string, q: string) =>
     api.get<SearchResults>(`/api/v1/repos/${id}/search?q=${encodeURIComponent(q)}`),
+  tests: (id: string) => api.get<TestInventory>(`/api/v1/repos/${id}/tests`),
+  testRecommendations: (id: string, filePath: string) =>
+    api.get<TestRecommendation>(`/api/v1/repos/${id}/tests/recommendations?file_path=${encodeURIComponent(filePath)}`),
+  docs: (id: string) => api.get<DocsPayload>(`/api/v1/repos/${id}/docs`),
 }
 
 export const assistantApi = {

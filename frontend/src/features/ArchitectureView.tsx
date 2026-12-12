@@ -120,7 +120,7 @@ export function ImpactView() {
   const tree = useQuery({ queryKey: ['tree', repoId], queryFn: () => repoApi.tree(repoId!), retry: false })
   const impact = useQuery({
     queryKey: ['impact', repoId, submitted],
-    queryFn: () => intelApi.impact(repoId!, submitted),
+    queryFn: () => intelApi.impact(repoId!, submitted, true),
     enabled: !!submitted,
     retry: false,
   })
@@ -155,6 +155,17 @@ export function ImpactView() {
       </Card>
 
       {impact.isError && <ErrorBanner message="File not found in the dependency graph." />}
+      {impact.data?.uncertainty_note && (
+        <p className="text-xs text-amber-500">{impact.data.uncertainty_note}</p>
+      )}
+      {impact.data?.ai_explanation && (
+        <Card>
+          <h4 className="mb-2 text-xs font-semibold uppercase text-slate-500">
+            AI impact narrative
+          </h4>
+          <p className="whitespace-pre-wrap text-sm text-slate-200">{impact.data.ai_explanation}</p>
+        </Card>
+      )}
       {impact.data && (
         <div className="grid grid-cols-3 gap-4">
           <Card>

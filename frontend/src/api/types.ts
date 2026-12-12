@@ -84,6 +84,8 @@ export interface ImpactReport {
   direct_dependencies: string[]
   related_tests: string[]
   endpoints_in_file: { method: string; path: string; file_path: string }[]
+  ai_explanation?: string
+  uncertainty_note?: string
 }
 
 export interface SearchResults {
@@ -110,4 +112,42 @@ export interface RepoStats {
   models: number
   test_files: number
   layers: Record<string, number>
+}
+
+export interface TestFile {
+  path: string
+  language: string
+  size_bytes: number
+  exercises: string[]
+}
+
+export interface CoverageGap {
+  path: string
+  language: string
+  dependents: number
+}
+
+export interface TestInventory {
+  test_files: TestFile[]
+  total: number
+  coverage_gaps: CoverageGap[]
+}
+
+export interface TestRecommendation {
+  file_path: string
+  recommendation: string
+  provider: string
+  model: string
+  latency_ms: number
+  uncertainty_note: string
+}
+
+export interface DocSection {
+  title: string
+  markdown: string
+}
+
+export interface DocsPayload {
+  generated_at_version: string
+  sections: DocSection[]
 }

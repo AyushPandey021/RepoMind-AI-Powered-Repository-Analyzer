@@ -17,7 +17,11 @@ its code, explore its architecture and dependency graph, and ask grounded questi
 - **AI assistant** — retrieval-grounded Q&A over the indexed repository. Citations are validated
   against the index; unverified references are dropped, never shown.
 - **Change impact analysis** — direct/indirect dependents, dependencies, related tests from the
-  static import graph.
+  static import graph, with optional AI narration on top of the static evidence.
+- **Test intelligence** — test discovery, test-to-source mapping, coverage gaps ranked by
+  dependent count, and AI test-scenario recommendations grounded in existing conventions.
+- **Documentation generator** — deterministic overview, architecture, API, database, testing
+  and onboarding sections built from the index; every statement traces to indexed facts.
 - **Graceful degradation** — every deterministic feature (scanner, parser, graph, search) works
   with zero AI providers configured.
 

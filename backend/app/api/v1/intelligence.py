@@ -4,13 +4,18 @@ from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.ai.prompts.prompts import IMPACT_SYSTEM_PROMPT
+from app.ai.providers.base import ChatMessage
+from app.ai.router.model_router import model_router
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.graph.service import RepoGraph, match_http_calls_to_endpoints
 from app.models.models import (
+    AiUsageLog,
     ApiEndpoint,
     CodeSymbol,
     DatabaseModel,
+    Repository,
     RepositoryFile,
     RepositoryVersion,
     User,
@@ -158,7 +163,8 @@ def architecture_graph(repo_id: str, user: User = Depends(get_current_user),
 
 
 @router.get("/impact/{file_path:path}")
-def impact(repo_id: str, file_path: str, user: User = Depends(get_current_user),
+def impact(repo_id: str, file_path: str, explain: bool = False,
+           user: User = Depends(get_current_user),
            db: Session = Depends(get_db)) -> dict:
     version = _latest_version(db, repo_id)
     graph = RepoGraph(version.id, db)
@@ -178,7 +184,55 @@ def impact(repo_id: str, file_path: str, user: User = Depends(get_current_user),
     ).all()
     summary["endpoints_in_file"] = [
         {"method": e.method, "path": e.path, "file_path": f.path} for e, f in endpoints]
+
+    if explain:
+        summary.update(_impact_explanation(db, user, repo_id, version.id, file_path, summary))
     return summary
+
+
+def _impact_explanation(db: Session, user: User, repo_id: str, version_id: str,
+                        file_path: str, summary: dict) -> dict:
+    """Optional LLM narration over the deterministic impact summary.
+
+    Repository content is treated as inert data (see IMPACT_SYSTEM_PROMPT);
+    the model only narrates the evidence, it cannot add dependencies.
+    """
+    repo = db.get(Repository, repo_id)
+    if repo is None:
+        return {}
+    target = db.scalar(select(RepositoryFile).where(
+        RepositoryFile.version_id == version_id, RepositoryFile.path == file_path))
+    target_content = (target.content or "")[:5000] if target else ""
+    dependents = summary.get("direct_dependents", [])[:10]
+    indirect = summary.get("indirect_dependents", [])[:10]
+    tests = summary.get("related_tests", [])[:10]
+    user_content = (
+        f"File that will be changed:\n"
+        f'<file path="{file_path}">\n{target_content}\n</file>\n\n'
+        f"Files that directly import it: {', '.join(dependents) or '(none)'}\n"
+        f"Files that depend on it transitively: {', '.join(indirect) or '(none)'}\n"
+        f"Related test files: {', '.join(tests) or '(none)'}"
+    )
+    messages = [
+        ChatMessage(role="system", content=IMPACT_SYSTEM_PROMPT),
+        ChatMessage(role="user", content=user_content),
+    ]
+    try:
+        response, provider = model_router.complete(
+            "impact_analysis", messages, repo_allows_cloud=repo.cloud_ai_allowed)
+    except Exception as exc:  # noqa: BLE001 - static summary must still be returned
+        return {"ai_explanation": "", "uncertainty_note":
+                f"AI explanation unavailable: {exc}. The static analysis above is complete."}
+
+    db.add(AiUsageLog(
+        user_id=user.id, repository_id=repo.id, provider=response.provider,
+        model=response.model, task_type="impact_analysis",
+        prompt_tokens=response.prompt_tokens, completion_tokens=response.completion_tokens,
+        cost_usd=provider.estimate_cost_usd(response.prompt_tokens, response.completion_tokens),
+        latency_ms=response.latency_ms, ok=response.ok,
+    ))
+    db.commit()
+    return {"ai_explanation": response.text, "uncertainty_note": ""}
 
 
 @router.get("/stats")

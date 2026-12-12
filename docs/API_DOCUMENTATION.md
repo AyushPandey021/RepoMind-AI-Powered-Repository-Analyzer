@@ -42,8 +42,16 @@ All routes verify the caller owns the repository and return 409 if indexing has 
 | GET    | `/models`                   | Detected ORM models incl. column list                        |
 | GET    | `/search?q=`                | Hybrid: symbol-name matches + file-path matches + file-content keyword hits |
 | GET    | `/graph`                    | `{nodes, edges, truncated, flow_frontend_backend}`; edges carry `evidence: static\|inferred` |
-| GET    | `/impact/{file_path}`       | `{direct_dependents, indirect_dependents, direct_dependencies, related_tests, endpoints_in_file}` |
+| GET    | `/impact/{file_path}`       | `{direct_dependents, indirect_dependents, direct_dependencies, related_tests, endpoints_in_file}`; optional `?explain=true` adds `ai_explanation` (LLM narration, graceful degradation) |
 | GET    | `/stats`                    | Aggregate counts + per-layer file histogram                  |
+
+## Test intelligence and docs (`/repos/{repo_id}`)
+
+| Method | Path                          | Notes                                                        |
+|--------|-------------------------------|--------------------------------------------------------------|
+| GET    | `/tests`                      | `{test_files[{path, exercises[]}], total, coverage_gaps[{path, dependents}]}` — deterministic, from the import graph |
+| GET    | `/tests/recommendations`      | `?file_path=`. AI test scenarios grounded in the file's code and existing test conventions; degrades with `uncertainty_note` when no provider is available |
+| GET    | `/docs`                       | `{sections[{title, markdown}]}` — deterministic documentation generator (overview, architecture, API, database, testing, onboarding) |
 
 ## Assistant (`/repos/{repo_id}/assistant`)
 

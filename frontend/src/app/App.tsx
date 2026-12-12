@@ -7,6 +7,8 @@ import RepoDetail from '../features/RepoDetail'
 import { Overview, FileExplorer, CodeIntelligence } from '../features/Intelligence'
 import { ArchitectureView, ImpactView } from '../features/ArchitectureView'
 import { AssistantView } from '../features/AssistantView'
+import { TestsView } from '../features/TestsView'
+import { DocsView } from '../features/DocsView'
 import { SettingsPage } from '../features/SettingsPage'
 import { useAuthStore } from '../stores/authStore'
 
@@ -37,6 +39,8 @@ export const router = createBrowserRouter([
           { path: 'intelligence', element: <CodeIntelligence /> },
           { path: 'architecture', element: <ArchitectureView /> },
           { path: 'assistant', element: <AssistantView /> },
+          { path: 'tests', element: <TestsView /> },
+          { path: 'docs', element: <DocsView /> },
           { path: 'impact', element: <ImpactView /> },
         ],
       },

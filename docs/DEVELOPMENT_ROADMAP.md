@@ -43,8 +43,12 @@ Vector search and git-diff features are the main outstanding work.
 ## Phase 5 — Advanced Intelligence (partial)
 
 - [x] Change impact analysis (direct/indirect dependents, dependencies, tests, endpoints)
+      with optional AI narration (`?explain=true`, IMPACT_SYSTEM_PROMPT)
 - [x] Test-file discovery and test-to-source mapping
-- [x] Documentation generator (overview/architecture/API/database/onboarding)
+- [x] Coverage-gap detection ranked by dependent count
+- [x] Test-scenario recommendations (static evidence + LLM, graceful degradation)
+- [x] Documentation generator (overview/architecture/API/database/testing/onboarding,
+      deterministic from the index)
 - [ ] Git diff processing (shallow-clone integration)
 - [ ] Regression test recommendation ranking
 - [ ] Evaluation framework with known-answer benchmark

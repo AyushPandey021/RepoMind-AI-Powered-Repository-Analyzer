@@ -1,0 +1,134 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useParams } from 'react-router-dom'
+import { intelApi, repoApi } from '../api/endpoints'
+import { Button, Card, ErrorBanner, Spinner } from '../components/ui'
+
+export function TestsView() {
+  const { repoId = '' } = useParams()
+  const [selected, setSelected] = useState('')
+
+  const tests = useQuery({
+    queryKey: ['tests', repoId],
+    queryFn: () => intelApi.tests(repoId),
+    retry: false,
+  })
+  const tree = useQuery({ queryKey: ['tree', repoId], queryFn: () => repoApi.tree(repoId), retry: false })
+  const [requested, setRequested] = useState('')
+  const recommendation = useQuery({
+    queryKey: ['test-rec', repoId, requested],
+    queryFn: () => intelApi.testRecommendations(repoId, requested),
+    enabled: !!requested,
+    retry: false,
+  })
+
+  if (tests.isLoading) return <Spinner label="Analyzing test coverage..." />
+  if (tests.isError)
+    return <p className="text-sm text-slate-500">Test intelligence becomes available after indexing completes.</p>
+
+  const sourceFiles = (tree.data ?? []).filter((f) => !f.is_test)
+  const rec = recommendation.data
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <h3 className="mb-3 text-sm font-semibold text-slate-300">
+            Test files ({tests.data!.total})
+          </h3>
+          {tests.data!.test_files.length === 0 ? (
+            <p className="text-xs text-slate-500">No test files were detected in this repository.</p>
+          ) : (
+            <ul className="max-h-72 space-y-3 overflow-y-auto">
+              {tests.data!.test_files.map((t) => (
+                <li key={t.path}>
+                  <p className="font-mono text-xs text-sky-300">{t.path}</p>
+                  {t.exercises.length > 0 ? (
+                    <p className="ml-3 text-xs text-slate-500">
+                      exercises {t.exercises.length} source file(s):{' '}
+                      <span className="font-mono">{t.exercises.slice(0, 5).join(', ')}</span>
+                      {t.exercises.length > 5 && ' ...'}
+                    </p>
+                  ) : (
+                    <p className="ml-3 text-xs text-amber-500">no statically traceable source files</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card>
+          <h3 className="mb-1 text-sm font-semibold text-slate-300">
+            Coverage gaps ({tests.data!.coverage_gaps.length})
+          </h3>
+          <p className="mb-3 text-xs text-slate-500">
+            Source files that no test reaches (static import analysis only). Sorted by how many
+            modules depend on them.
+          </p>
+          {tests.data!.coverage_gaps.length === 0 ? (
+            <p className="text-xs text-emerald-400">Every indexed source file is reached by at least one test.</p>
+          ) : (
+            <ul className="max-h-72 space-y-1 overflow-y-auto font-mono text-xs">
+              {tests.data!.coverage_gaps.map((g) => (
+                <li key={g.path} className="flex items-center justify-between gap-2">
+                  <span className="truncate text-slate-300">{g.path}</span>
+                  <span className="shrink-0 text-slate-600">{g.dependents} dependents</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <h3 className="mb-1 text-sm font-semibold text-slate-300">Test scenario recommendations</h3>
+        <p className="mb-4 text-xs text-slate-500">
+          AI-suggested scenarios for a source file, grounded in its code and existing test
+          conventions. Generated tests must be reviewed and executed before being trusted.
+        </p>
+        <div className="flex gap-2">
+          <select
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+            className="flex-1 rounded-md border border-surface-border bg-surface px-3 py-2 text-sm text-slate-300"
+          >
+            <option value="">Select a source file...</option>
+            {sourceFiles.map((f) => (
+              <option key={f.id} value={f.path}>{f.path}</option>
+            ))}
+          </select>
+          <Button disabled={!selected} onClick={() => setRequested(selected)}>
+            Recommend tests
+          </Button>
+        </div>
+      </Card>
+
+      {requested && recommendation.isLoading && (
+        <div className="flex items-center gap-2 text-sm text-slate-500">
+          <Spinner /> Retrieving evidence and generating scenarios...
+        </div>
+      )}
+      {requested && recommendation.isError && (
+        <ErrorBanner message="Could not generate recommendations." />
+      )}
+      {rec && (
+        <Card>
+          <div className="mb-2 flex items-center justify-between">
+            <h4 className="font-mono text-xs text-sky-300">{rec.file_path}</h4>
+            <span className="text-xs text-slate-600">
+              {rec.provider ? `${rec.provider} / ${rec.model} · ${rec.latency_ms} ms` : ''}
+            </span>
+          </div>
+          {rec.uncertainty_note && (
+            <p className="mb-2 text-xs text-amber-500">{rec.uncertainty_note}</p>
+          )}
+          {rec.recommendation ? (
+            <p className="whitespace-pre-wrap text-sm text-slate-200">{rec.recommendation}</p>
+          ) : (
+            !rec.uncertainty_note && <p className="text-xs text-slate-500">No scenarios generated.</p>
+          )}
+        </Card>
+      )}
+    </div>
+  )
+}

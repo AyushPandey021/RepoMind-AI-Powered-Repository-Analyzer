@@ -9,6 +9,8 @@ const TABS = [
   { to: 'intelligence', label: 'Code Intelligence' },
   { to: 'architecture', label: 'Architecture' },
   { to: 'assistant', label: 'AI Assistant' },
+  { to: 'tests', label: 'Tests' },
+  { to: 'docs', label: 'Docs' },
   { to: 'impact', label: 'Change Impact' },
 ]
 

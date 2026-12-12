@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import assistant_api, auth, intelligence, repositories
+from app.api.v1 import assistant_api, auth, intelligence, reports, repositories
 from app.core.config import settings
 from app.db.session import Base, engine
 from app.workers.queue import job_queue
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(repositories.router, prefix="/api/v1")
     app.include_router(intelligence.router, prefix="/api/v1")
     app.include_router(assistant_api.router, prefix="/api/v1")
+    app.include_router(reports.router, prefix="/api/v1")
 
     @app.get("/health", tags=["ops"])
     def health() -> dict:

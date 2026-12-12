@@ -14,8 +14,12 @@
 - Multi-provider AI layer: Ollama, Gemini, OpenAI, Groq, Mistral behind a common interface
   with model routing, fallback, timeouts, retries and usage logging; retrieval-grounded
   assistant with citation validation; graceful degradation without providers.
-- Documentation generator (overview, architecture, API, database, onboarding).
-- 77 pytest tests (unit + integration, respx-mocked GitHub/provider APIs).
+- Documentation generator (overview, architecture, API, database, testing, onboarding),
+  built deterministically from the index — no LLM in the loop.
+- Test intelligence endpoints: test inventory with test-to-source mapping, coverage gaps
+  ranked by dependents, LLM test recommendations via TEST_RECOMMENDATION_PROMPT with
+  graceful degradation; optional AI impact narration via IMPACT_SYSTEM_PROMPT.
+- 85 pytest tests (unit + integration, respx-mocked GitHub/provider APIs).
 
 ### Frontend
 - React 18 + TypeScript + Vite + Tailwind; TanStack Query for server state, Zustand for auth.
