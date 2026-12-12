@@ -110,3 +110,15 @@ class TestAssistantDegradation:
         # no fabricated answer, explicit uncertainty note.
         assert body["answer"] == ""
         assert "unavailable" in body["uncertainty_note"].lower()
+
+
+class TestProviderStatusEndpoint:
+    def test_global_status_route(self, client, auth_headers):
+        r = client.get("/api/v1/assistant/providers/status", headers=auth_headers)
+        assert r.status_code == 200
+        body = r.json()
+        assert "_cloud_enabled" in body
+        assert "groq" in body
+
+    def test_status_requires_auth(self, client):
+        assert client.get("/api/v1/assistant/providers/status").status_code in (401, 403)

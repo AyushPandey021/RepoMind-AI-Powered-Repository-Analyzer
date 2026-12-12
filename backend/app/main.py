@@ -39,6 +39,7 @@ def create_app() -> FastAPI:
     app.include_router(repositories.router, prefix="/api/v1")
     app.include_router(intelligence.router, prefix="/api/v1")
     app.include_router(assistant_api.router, prefix="/api/v1")
+    app.include_router(assistant_api.global_router, prefix="/api/v1")
     app.include_router(reports.router, prefix="/api/v1")
 
     @app.get("/health", tags=["ops"])

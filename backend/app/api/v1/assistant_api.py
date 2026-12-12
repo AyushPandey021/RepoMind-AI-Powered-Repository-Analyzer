@@ -15,10 +15,11 @@ from app.models.models import (
 )
 
 router = APIRouter(prefix="/repos/{repo_id}/assistant", tags=["assistant"])
+global_router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 
 class AskRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=2000)
+    question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = None
 
 
@@ -70,9 +71,18 @@ def ask(repo_id: str, body: AskRequest, user: User = Depends(get_current_user),
     )
 
 
+@global_router.get("/providers/status")
+def providers_status_global(user: User = Depends(get_current_user)) -> dict:
+    return _providers_status()
+
+
 @router.get("/providers/status")
 def providers_status(user: User = Depends(get_current_user)) -> dict:
     """Which providers are configured/available. No source code leaves the system here."""
+    return _providers_status()
+
+
+def _providers_status() -> dict:
     from app.ai.router.model_router import model_router
     from app.core.config import settings
 

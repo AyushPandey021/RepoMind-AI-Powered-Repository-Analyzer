@@ -72,6 +72,5 @@ export const intelApi = {
 export const assistantApi = {
   ask: (id: string, question: string, sessionId?: string) =>
     api.post<AssistantAnswer>(`/api/v1/repos/${id}/assistant/query`, { question, session_id: sessionId }),
-  providerStatus: () => api.get<ProviderStatusMap>(
-    '/api/v1/repositories/x/assistant/providers/status'),
+  providerStatus: () => api.get<ProviderStatusMap>('/api/v1/assistant/providers/status'),
 }

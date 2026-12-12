@@ -24,7 +24,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     let detail = `Request failed (${resp.status})`
     try {
       const body = await resp.json()
-      if (body.detail) detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail)
+      if (body.detail) {
+        if (typeof body.detail === 'string') {
+          detail = body.detail
+        } else if (Array.isArray(body.detail)) {
+          // FastAPI validation errors: surface the first human-readable message
+          const first = body.detail[0]
+          detail = first?.msg ? `Validation error: ${first.msg}` : JSON.stringify(body.detail)
+        } else {
+          detail = JSON.stringify(body.detail)
+        }
+      }
     } catch {
       /* keep default */
     }
