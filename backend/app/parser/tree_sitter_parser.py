@@ -33,6 +33,9 @@ def ts_available() -> bool:
 NODE_KINDS_FN = {"function_declaration", "generator_function_declaration"}
 NODE_KINDS_CLASS = {"class_declaration"}
 ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "all"}
+# Receiver objects that plausibly register HTTP routes. Prevents false positives
+# like formData.get("email") or params.get("id") being recorded as endpoints.
+ROUTE_OBJECTS = {"app", "router", "api", "server", "route", "routes"}
 
 
 def _text(node, source: bytes) -> str:
@@ -125,14 +128,16 @@ def parse_javascript(source: str, path: str, language: str) -> ParseResult:
                     and args_node.named_child_count > 0:
                 prop = fn.child_by_field_name("property")
                 if prop is not None and _text(prop, src) in ROUTE_METHODS:
-                    first = args_node.named_children[0]
-                    if first.type == "string":
-                        path_arg = _text(first, src).strip("'\"`")
-                        result.endpoints.append(ParsedEndpoint(
-                            method=_text(prop, src).upper(), path=path_arg,
-                            framework="express",
-                            line_start=node.start_point[0] + 1,
-                        ))
+                    receiver = fn.child_by_field_name("object")
+                    if receiver is not None and _text(receiver, src).lower() in ROUTE_OBJECTS:
+                        first = args_node.named_children[0]
+                        if first.type == "string":
+                            path_arg = _text(first, src).strip("'\"`")
+                            result.endpoints.append(ParsedEndpoint(
+                                method=_text(prop, src).upper(), path=path_arg,
+                                framework="express",
+                                line_start=node.start_point[0] + 1,
+                            ))
             # fetch("/api/...") or axios calls -> inferred frontend->backend edges
             if fn is not None:
                 fn_text = _text(fn, src)

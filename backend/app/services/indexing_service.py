@@ -209,6 +209,7 @@ def run_indexing(job_id: str, session_factory: sessionmaker[Session]) -> None:
         endpoint_rows: list[ApiEndpoint] = []
         model_rows: list[DatabaseModel] = []
         dep_rows: list[CodeDependency] = []
+        seen_endpoints: set[tuple[str, str, int]] = set()
         for row in file_rows:
             for s in parsed_result.symbols_by_file.get(row.id, []):
                 symbol_rows.append(CodeSymbol(
@@ -217,6 +218,10 @@ def run_indexing(job_id: str, session_factory: sessionmaker[Session]) -> None:
                     parent_name=s.parent_name, meta=s.meta,
                 ))
             for e in parsed_result.endpoints_by_file.get(row.id, []):
+                key = (e.method, e.path, row.id)
+                if key in seen_endpoints:
+                    continue  # same route registered twice in one file would violate uq_endpoint
+                seen_endpoints.add(key)
                 endpoint_rows.append(ApiEndpoint(
                     version_id=version.id, file_id=row.id, method=e.method, path=e.path,
                     framework=e.framework, line_start=e.line_start,

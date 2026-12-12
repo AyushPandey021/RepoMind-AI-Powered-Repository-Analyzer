@@ -123,3 +123,39 @@ class TestTreeSitterParser:
         assert len(http) == 1
         assert http[0].target_path == "/api/users/1"
         assert http[0].evidence.value == "inferred"
+
+
+EXPRESS_SAMPLE = '''
+const express = require("express");
+const app = express();
+
+app.get("/api/auth/login", (req, res) => res.json({}));
+app.post("/api/auth/register", (req, res) => res.json({}));
+
+function handler(input) {
+    const login = input.get("login");
+    const email = formData.get("email");
+    const id = params.get("id");
+    return { login, email, id };
+}
+'''
+
+
+class TestExpressEndpointExtraction:
+    def setup_method(self):
+        if not ts_available():
+            import pytest
+
+            pytest.skip("tree-sitter language pack not available")
+        self.result = tree_sitter_parser.parse_javascript(EXPRESS_SAMPLE, "src/server.js", "javascript")
+
+    def test_express_routes_detected(self):
+        paths = {(e.method, e.path) for e in self.result.endpoints}
+        assert ("GET", "/api/auth/login") in paths
+        assert ("POST", "/api/auth/register") in paths
+
+    def test_non_router_get_calls_are_not_endpoints(self):
+        paths = {(e.method, e.path) for e in self.result.endpoints}
+        assert ("GET", "login") not in paths
+        assert ("GET", "email") not in paths
+        assert ("GET", "id") not in paths
