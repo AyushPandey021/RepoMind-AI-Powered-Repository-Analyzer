@@ -103,8 +103,15 @@ def answer_question(db: Session, repo: Repository, version_id: str,
 
     messages = [
         ChatMessage(role="system", content=ASSISTANT_SYSTEM_PROMPT),
-        ChatMessage(role="user",
-                    content=f"Question: {question}\n\nRepository source context:\n\n{context}"),
+        ChatMessage(
+            role="user",
+            content=(
+                f"You are answering questions about the GitHub repository "
+                f"{repo.repo_owner}/{repo.repo_name}, which IS indexed and exists.\n\n"
+                f"Question: {question}\n\n"
+                f"Repository facts and source context:\n\n{context}"
+            ),
+        ),
     ]
 
     started = time.monotonic()

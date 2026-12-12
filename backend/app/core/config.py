@@ -40,7 +40,7 @@ class Settings(BaseSettings):
 
     # AI providers
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "qwen2.5-coder:7b"
+    ollama_model: str = "llama3.2:3b"
     cloud_ai_enabled: bool = False  # hard kill-switch for all cloud providers
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
