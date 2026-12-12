@@ -18,9 +18,11 @@ class TestRouterGuardrails:
         # ollama is never configured in tests, so nothing may be eligible except ollama itself
         assert decision.provider is None or not decision.provider.is_cloud
 
-    def test_no_provider_raises_helpful_error(self):
+    def test_no_provider_raises_helpful_error(self, monkeypatch):
         from app.ai.router.model_router import ProviderUnavailable, model_router
 
+        # Force "no providers configured" even if a local Ollama is running.
+        monkeypatch.setattr(model_router, "_key_configured", lambda name: False)
         with pytest.raises(ProviderUnavailable) as exc:
             model_router.complete("assistant", [ChatMessage(role="user", content="hi")],
                                   repo_allows_cloud=False)
@@ -98,7 +100,12 @@ def indexed_repo(client, db_session):
 
 class TestAssistantDegradation:
     def test_no_providers_returns_deterministic_fallback(self, client, auth_headers,
-                                                          indexed_repo, db_session):
+                                                          indexed_repo, db_session,
+                                                          monkeypatch):
+        from app.ai.router.model_router import model_router
+
+        # Force "no providers configured" even if a local Ollama is running.
+        monkeypatch.setattr(model_router, "_key_configured", lambda name: False)
         from tests.test_repositories import _wait_ready  # noqa: F401
 
         repo, version_id = indexed_repo

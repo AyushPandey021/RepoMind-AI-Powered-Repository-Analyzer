@@ -96,12 +96,13 @@ def answer_question(db: Session, repo: Repository, version_id: str,
         cost_usd=provider.estimate_cost_usd(response.prompt_tokens, response.completion_tokens),
         latency_ms=response.latency_ms, ok=response.ok,
     ))
-    db.add(AnalysisResult(
-        session_id=session_id or "", question=question, answer=response.text,
-        citations=kept, dropped_citations=dropped, provider=response.provider,
-        model=response.model, uncertainty_note=note,
-        latency_ms=int((time.monotonic() - started) * 1000),
-    ))
+    if session_id:
+        db.add(AnalysisResult(
+            session_id=session_id, question=question, answer=response.text,
+            citations=kept, dropped_citations=dropped, provider=response.provider,
+            model=response.model, uncertainty_note=note,
+            latency_ms=int((time.monotonic() - started) * 1000),
+        ))
     db.commit()
 
     return AssistantAnswer(

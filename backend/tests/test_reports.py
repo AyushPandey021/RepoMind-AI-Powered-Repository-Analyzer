@@ -65,7 +65,11 @@ class TestTestIntelligence:
         assert "tests/test_auth.py" not in gaps
 
     def test_recommendations_degrade_without_providers(self, client, auth_headers,
-                                                       indexed_repo):
+                                                       indexed_repo, monkeypatch):
+        from app.ai.router.model_router import model_router
+
+        # Force "no providers configured" even if a local Ollama is running.
+        monkeypatch.setattr(model_router, "_key_configured", lambda name: False)
         repo, _ = indexed_repo
         r = client.get(
             f"/api/v1/repos/{repo.id}/tests/recommendations",
@@ -110,7 +114,12 @@ class TestDocs:
 
 
 class TestImpactExplanation:
-    def test_explain_degrades_without_providers(self, client, auth_headers, indexed_repo):
+    def test_explain_degrades_without_providers(self, client, auth_headers, indexed_repo,
+                                                monkeypatch):
+        from app.ai.router.model_router import model_router
+
+        # Force "no providers configured" even if a local Ollama is running.
+        monkeypatch.setattr(model_router, "_key_configured", lambda name: False)
         repo, _ = indexed_repo
         r = client.get(f"/api/v1/repos/{repo.id}/impact/app/auth.py",
                        params={"explain": "true"}, headers=auth_headers)

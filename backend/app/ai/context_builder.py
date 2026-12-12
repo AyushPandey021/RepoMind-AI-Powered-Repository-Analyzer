@@ -26,6 +26,34 @@ _INJECTION_PATTERNS = [
     re.compile(r"system prompt", re.I),
 ]
 
+# Metadata/lock files: rarely answer a "how does X work" question. They are not
+# excluded outright (sometimes the question IS about dependencies), but scored
+# below any real source-code hit.
+_CONFIG_BASENAMES = {
+    "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
+    "tsconfig.json", "babel.config.js", "webpack.config.js", "vite.config.ts",
+    "vite.config.js", "next.config.js", ".eslintrc.json", ".eslintrc.js",
+    ".prettierrc", "jest.config.js", "tailwind.config.js",
+}
+
+
+def _is_config_file(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1].lower()
+    return (name in _CONFIG_BASENAMES
+            or name.endswith((".lock", ".min.js", ".min.css"))
+            or name.startswith((".env", ".eslintrc")))
+
+
+def _is_lock_file(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1].lower()
+    return name in {"package-lock.json", "yarn.lock", "pnpm-lock.yaml"} or name.endswith(".lock")
+
+
+def _is_entry_pointish(path: str) -> bool:
+    """Files commonly serving as program entry points get a small retrieval boost."""
+    name = path.rsplit("/", 1)[-1].lower()
+    return name.rsplit(".", 1)[0] in {"index", "main", "app", "server", "entry"}
+
 
 @dataclass
 class CodeChunk:
@@ -79,9 +107,14 @@ def find_relevant_files(db: Session, version_id: str, question: str) -> list[Cod
                                          RepositoryFile.path.ilike(f"%{w}%")).limit(10)
         ).all()
         for f in files:
+            if _is_lock_file(f.path):
+                continue  # lock files match every keyword and are never the answer
             key = (f.path, 1)
             if key not in chunks:
-                chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", 2.0)
+                score = 0.2 if _is_config_file(f.path) else 2.0
+                if _is_entry_pointish(f.path):
+                    score += 0.5
+                chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", score)
 
     # 3. keyword content matches (bounded)
     content_hits = db.scalars(
@@ -91,9 +124,14 @@ def find_relevant_files(db: Session, version_id: str, question: str) -> list[Cod
         ).limit(8)
     ).all()
     for f in content_hits:
+        if _is_lock_file(f.path):
+            continue
         key = (f.path, 1)
         if key not in chunks:
-            chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", 1.0)
+            score = 0.2 if _is_config_file(f.path) else 1.0
+            if _is_entry_pointish(f.path):
+                score += 0.5
+            chunks[key] = CodeChunk(f.path, f.id, f.language, 1, 1, "", "file", score)
 
     ranked = sorted(chunks.values(), key=lambda c: -c.score)
     return ranked[: settings.assistant_max_chunks]
