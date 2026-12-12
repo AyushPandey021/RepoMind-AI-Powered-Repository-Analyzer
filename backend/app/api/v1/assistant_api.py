@@ -18,9 +18,16 @@ router = APIRouter(prefix="/repos/{repo_id}/assistant", tags=["assistant"])
 global_router = APIRouter(prefix="/assistant", tags=["assistant"])
 
 
+class HistoryTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=4000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     session_id: str | None = None
+    # Recent conversation for multi-turn context (last few turns, client-trimmed)
+    history: list[HistoryTurn] = Field(default_factory=list, max_length=12)
 
 
 class CitationOut(BaseModel):
@@ -60,7 +67,8 @@ def ask(repo_id: str, body: AskRequest, user: User = Depends(get_current_user),
     db.add(session)
     db.flush()
     result = answer_question(db, repo, version_id, body.question,
-                             session_id=session.id, user_id=user.id)
+                             session_id=session.id, user_id=user.id,
+                             history=[t.model_dump() for t in body.history])
     return AskResponse(
         answer=result.answer,
         citations=[CitationOut(**c) for c in result.citations],

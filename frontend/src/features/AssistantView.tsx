@@ -20,6 +20,8 @@ interface Turn {
 
 const EXAMPLES = [
   "What is this repo about?",
+  "Who owns this repository?",
+  "When was it created and last updated?",
   "Which technologies and languages does it use?",
   "Which APIs does it expose?",
   "Where is the main entry point?",
@@ -529,13 +531,21 @@ export function AssistantView() {
     const q = raw.trim();
     if (!q || busy) return;
     const id = ++idRef.current;
+    // multi-turn: send the last answered turns as conversation context
+    const history = turns
+      .filter((t) => t.answer?.answer)
+      .slice(-3)
+      .flatMap((t) => [
+        { role: "user" as const, content: t.question },
+        { role: "assistant" as const, content: t.answer!.answer.slice(0, 1500) },
+      ]);
     setQuestion("");
     setEditingIndex(null);
     editBackup.current = null;
     setTurns((t) => [...t, { id, question: q }]);
     setBusy(true);
     try {
-      const answer = await assistantApi.ask(repoId, q);
+      const answer = await assistantApi.ask(repoId, q, undefined, history);
       setTurns((t) => t.map((x) => (x.id === id ? { ...x, answer } : x)));
     } catch (err) {
       const message = err instanceof Error ? err.message : "Request failed";

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { intelApi, repoApi } from '../api/endpoints'
 import { Card, ErrorBanner, Input, Spinner } from '../components/ui'
@@ -8,6 +8,97 @@ function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
   return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function formatDate(iso: string | null): string {
+  if (!iso) return 'Not recorded'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? 'Not recorded' : d.toLocaleDateString()
+}
+
+function MetadataCard() {
+  const { repoId } = useParams<{ repoId: string }>()
+  const meta = useQuery({
+    queryKey: ['repo-metadata', repoId],
+    queryFn: () => intelApi.metadata(repoId!),
+    retry: false,
+  })
+  if (meta.isLoading) return <Card><Spinner label="Loading metadata..." /></Card>
+  if (meta.isError || !meta.data) return null
+  const { identity, dates } = meta.data
+  const rows: [string, ReactNode][] = [
+    ['Owner', <span className="font-medium text-content">{identity.owner}</span>],
+    ['Created', formatDate(dates.created_at)],
+    ['Last push', formatDate(dates.pushed_at)],
+    ['Default branch', <span className="font-mono text-xs">{identity.default_branch}</span>],
+    ['License', identity.license || 'Not reported'],
+    ['Stars', identity.stars.toLocaleString()],
+    ['Open issues', identity.open_issues.toLocaleString()],
+    ['Indexed', formatDate(dates.indexed_at)],
+  ]
+  return (
+    <Card>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-content">Repository facts</h3>
+        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+          Verified from GitHub API
+        </span>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-faint">{label}</dt>
+            <dd className="mt-0.5 text-muted">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 border-t border-surface-border pt-2 text-[11px] text-faint">
+        The owner is the current GitHub owner — the original creator is not verified.
+      </p>
+    </Card>
+  )
+}
+
+function DependenciesCard() {
+  const { repoId } = useParams<{ repoId: string }>()
+  const meta = useQuery({
+    queryKey: ['repo-metadata', repoId],
+    queryFn: () => intelApi.metadata(repoId!),
+    retry: false,
+  })
+  if (meta.isError || !meta.data) return null
+  const deps = meta.data.dependencies
+  const manifests = Object.keys(deps)
+  if (manifests.length === 0) return null
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold text-content">Declared dependencies</h3>
+        {meta.data.test_frameworks.map((tf) => (
+          <span key={tf} className="rounded bg-purple-500/10 px-1.5 py-0.5 text-[10px] font-medium text-purple-600 dark:text-purple-300">
+            {tf}
+          </span>
+        ))}
+      </div>
+      <div className="space-y-3">
+        {manifests.map((manifest) => {
+          const entries = Object.entries(deps[manifest])
+          return (
+            <div key={manifest}>
+              <p className="mb-1 font-mono text-[11px] text-faint">{manifest}</p>
+              <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                {entries.map(([name, version]) => (
+                  <span key={name} className="rounded border border-surface-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                    {name}{version ? <span className="text-faint">@{version}</span> : null}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
+  )
 }
 
 export function Overview() {
@@ -40,6 +131,7 @@ export function Overview() {
 
   return (
     <div className="space-y-6">
+      <MetadataCard />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => (
           <Card key={c.label} className="text-center">
@@ -98,8 +190,7 @@ export function Overview() {
           <Card>
             <h3 className="mb-3 text-sm font-semibold text-content">
               Directory breakdown <span className="ml-1 text-xs font-normal text-muted">top-level</span>
-            </h3>
-            {o.directories.length === 0 ? (
+            </h3>            {o.directories.length === 0 ? (
               <p className="text-xs text-muted">No files indexed.</p>
             ) : (
               <ul className="space-y-1.5">
@@ -135,6 +226,8 @@ export function Overview() {
           </Card>
         </div>
       )}
+
+      <DependenciesCard />
 
       {o?.readme && (
         <Card>

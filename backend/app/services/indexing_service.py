@@ -27,6 +27,7 @@ from app.models.models import (
 )
 from app.parser.pipeline import parse_repository_files
 from app.scanner import github_client
+from app.scanner.dependencies import extract_dependencies
 from app.scanner.filters import (
     CONFIG_FILENAMES,
     CONTENT_FRAMEWORK_RULES,
@@ -120,6 +121,19 @@ def run_indexing(job_id: str, session_factory: sessionmaker[Session]) -> None:
         repo.display_name = meta.get("full_name") or f"{parsed.owner}/{parsed.name}"
         repo.description = meta.get("description") or ""
         repo.default_branch = meta.get("default_branch") or "main"
+        # Deterministic GitHub facts (owner of the repo, NOT the verified creator)
+        for field, key in (("github_created_at", "created_at"),
+                           ("github_updated_at", "updated_at"),
+                           ("github_pushed_at", "pushed_at")):
+            raw = meta.get(key)
+            if raw:
+                try:
+                    setattr(repo, field, datetime.fromisoformat(str(raw).replace("Z", "+00:00")))
+                except ValueError:
+                    pass
+        repo.stars = int(meta.get("stargazers_count") or 0)
+        repo.open_issues = int(meta.get("open_issues_count") or 0)
+        repo.license = str((meta.get("license") or {}).get("spdx_id") or "")
         branch = parsed.branch or repo.default_branch
 
         # 2. Download tarball
@@ -180,6 +194,7 @@ def run_indexing(job_id: str, session_factory: sessionmaker[Session]) -> None:
             branch=branch,
             status=JobStatus.parsing,
             file_count=len(included),
+            dependencies=extract_dependencies(included),
         )
         db.add(version)
         db.flush()

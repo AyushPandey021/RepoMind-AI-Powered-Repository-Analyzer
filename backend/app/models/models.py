@@ -75,6 +75,13 @@ class Repository(Base):
     languages: Mapped[dict] = mapped_column(JSON, default=dict)
     frameworks: Mapped[list] = mapped_column(JSON, default=list)
     cloud_ai_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Deterministic facts from the GitHub API (owner != verified creator)
+    github_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    github_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    github_pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stars: Mapped[int] = mapped_column(Integer, default=0)
+    open_issues: Mapped[int] = mapped_column(Integer, default=0)
+    license: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
@@ -100,6 +107,8 @@ class RepositoryVersion(Base):
     branch: Mapped[str] = mapped_column(String(200), default="main")
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.queued)
     file_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Direct dependencies extracted from package manifests (name -> version)
+    dependencies: Mapped[dict] = mapped_column(JSON, default=dict)
     error_message: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 

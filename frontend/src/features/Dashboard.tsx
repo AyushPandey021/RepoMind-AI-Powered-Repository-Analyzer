@@ -100,12 +100,35 @@ function RepositoryRow({ repo }: { repo: Repository }) {
 
 export default function Dashboard() {
   const repos = useQuery({ queryKey: ['repositories'], queryFn: repoApi.list })
+  const [filter, setFilter] = useState('')
+
+  const filtered = (repos.data ?? []).filter((repo) => {
+    const f = filter.trim().toLowerCase()
+    if (!f) return true
+    return (
+      repo.display_name.toLowerCase().includes(f) ||
+      repo.description.toLowerCase().includes(f) ||
+      repo.primary_language.toLowerCase().includes(f) ||
+      repo.frameworks.some((fw) => fw.toLowerCase().includes(f))
+    )
+  })
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-8">
-      <div>
-        <h1 className="text-xl font-bold text-content">Repositories</h1>
-        <p className="text-sm text-muted">Index and analyze your codebases</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-content">Repositories</h1>
+          <p className="text-sm text-muted">Index and analyze your codebases</p>
+        </div>
+        {repos.data && repos.data.length > 0 && (
+          <div className="w-64">
+            <Input
+              placeholder="Filter by name, language, framework..."
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+        )}
       </div>
       <AddRepositoryForm />
       {repos.isLoading && <Spinner label="Loading repositories..." />}
@@ -114,8 +137,13 @@ export default function Dashboard() {
           No repositories yet. Add one above to get started.
         </p>
       )}
+      {repos.data && repos.data.length > 0 && filtered.length === 0 && (
+        <p className="rounded-lg border border-dashed border-surface-border p-8 text-center text-sm text-muted">
+          No repositories match &quot;{filter}&quot;.
+        </p>
+      )}
       <div className="space-y-3">
-        {repos.data?.map((repo) => <RepositoryRow key={repo.id} repo={repo} />)}
+        {filtered.map((repo) => <RepositoryRow key={repo.id} repo={repo} />)}
       </div>
     </div>
   )

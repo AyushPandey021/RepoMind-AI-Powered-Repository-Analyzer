@@ -256,6 +256,73 @@ def repo_stats(repo_id: str, user: User = Depends(get_current_user),
             "models": models, "test_files": test_files, "layers": graph.layer_stats()}
 
 
+@router.get("/metadata")
+def repo_metadata(repo_id: str, user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> dict:
+    """Deterministic repository facts. Every value comes from the GitHub API
+    or the indexed snapshot - nothing here is LLM-generated.
+
+    Note: `owner` is the current GitHub owner; the original creator is not
+    verified and never claimed.
+    """
+    repo = db.get(Repository, repo_id)
+    if repo is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Repository not found")
+    version = _latest_version(db, repo_id)
+    graph = RepoGraph(version.id, db)
+    files = db.scalars(
+        select(RepositoryFile).where(RepositoryFile.version_id == version.id)
+    ).all()
+    symbols = db.scalar(select(func.count()).select_from(CodeSymbol)
+                        .join(RepositoryFile, CodeSymbol.file_id == RepositoryFile.id)
+                        .where(RepositoryFile.version_id == version.id))
+    endpoints = db.scalar(select(func.count()).select_from(ApiEndpoint)
+                          .where(ApiEndpoint.version_id == version.id))
+    models = db.scalar(select(func.count()).select_from(DatabaseModel)
+                       .where(DatabaseModel.version_id == version.id))
+    test_files = [f.path for f in files if f.is_test]
+
+    from app.scanner.dependencies import detect_test_frameworks
+    manifest_like = [{"path": f.path, "content": f.content} for f in files
+                     if f.is_config or f.path in ("package.json", "requirements.txt",
+                                                  "pyproject.toml", "go.mod", "Cargo.toml")]
+    return {
+        "identity": {
+            "full_name": f"{repo.repo_owner}/{repo.repo_name}",
+            "owner": repo.repo_owner,
+            "description": repo.description,
+            "github_url": repo.github_url,
+            "default_branch": repo.default_branch,
+            "license": repo.license,
+            "stars": repo.stars,
+            "open_issues": repo.open_issues,
+        },
+        "dates": {
+            "created_at": repo.github_created_at.isoformat() if repo.github_created_at else None,
+            "updated_at": repo.github_updated_at.isoformat() if repo.github_updated_at else None,
+            "pushed_at": repo.github_pushed_at.isoformat() if repo.github_pushed_at else None,
+            "indexed_at": version.created_at.isoformat(),
+            "note": ("Dates come from the GitHub API for the current owner. "
+                     "The original creator is not verified."),
+        },
+        "languages": repo.languages or {},
+        "primary_language": repo.primary_language,
+        "frameworks": repo.frameworks or [],
+        "test_frameworks": detect_test_frameworks(manifest_like),
+        "dependencies": version.dependencies or {},
+        "counts": {
+            "files": len(files),
+            "directories": len({f.path.rsplit("/", 1)[0] for f in files if "/" in f.path}),
+            "symbols": symbols,
+            "api_endpoints": endpoints,
+            "db_models": models,
+            "test_files": len(test_files),
+            "layers": graph.layer_stats(),
+        },
+        "test_files": test_files[:100],
+    }
+
+
 @router.get("/overview")
 def repo_overview(repo_id: str, user: User = Depends(get_current_user),
                   db: Session = Depends(get_db)) -> dict:

@@ -127,6 +127,41 @@ export type ProviderStatusMap = Record<string, { configured: boolean; cloud: boo
   _cloud_enabled?: boolean
 }
 
+export interface RepoMetadata {
+  identity: {
+    full_name: string
+    owner: string
+    description: string
+    github_url: string
+    default_branch: string
+    license: string
+    stars: number
+    open_issues: number
+  }
+  dates: {
+    created_at: string | null
+    updated_at: string | null
+    pushed_at: string | null
+    indexed_at: string
+    note: string
+  }
+  languages: Record<string, number>
+  primary_language: string
+  frameworks: string[]
+  test_frameworks: string[]
+  dependencies: Record<string, Record<string, string>>
+  counts: {
+    files: number
+    directories: number
+    symbols: number
+    api_endpoints: number
+    db_models: number
+    test_files: number
+    layers: Record<string, number>
+  }
+  test_files: string[]
+}
+
 export interface TestFile {
   path: string
   language: string

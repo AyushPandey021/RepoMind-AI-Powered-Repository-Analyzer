@@ -10,6 +10,7 @@ import type {
   JobStatus,
   Repository,
   RepoOverview,
+  RepoMetadata,
   RepoStats,
   ProviderStatusMap,
   SearchResults,
@@ -48,6 +49,7 @@ export const repoApi = {
 }
 
 export const intelApi = {
+  metadata: (id: string) => api.get<RepoMetadata>(`/api/v1/repos/${id}/metadata`),
   symbols: (id: string, params?: { kind?: string; q?: string }) => {
     const qs = new URLSearchParams()
     if (params?.kind) qs.set('kind', params.kind)
@@ -70,7 +72,10 @@ export const intelApi = {
 }
 
 export const assistantApi = {
-  ask: (id: string, question: string, sessionId?: string) =>
-    api.post<AssistantAnswer>(`/api/v1/repos/${id}/assistant/query`, { question, session_id: sessionId }),
+  ask: (id: string, question: string, sessionId?: string,
+        history?: { role: 'user' | 'assistant'; content: string }[]) =>
+    api.post<AssistantAnswer>(`/api/v1/repos/${id}/assistant/query`, {
+      question, session_id: sessionId, history: history ?? [],
+    }),
   providerStatus: () => api.get<ProviderStatusMap>('/api/v1/assistant/providers/status'),
 }
