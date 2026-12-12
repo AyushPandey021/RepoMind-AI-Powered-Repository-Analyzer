@@ -1,3 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+# Explicit discovery: runtime data folders (e.g. workspace/) next to app/ must
+# never break installation.
+[tool.setuptools]
+packages = ["app"]
+
 [project]
 name = "repomind-backend"
 version = "0.1.0"

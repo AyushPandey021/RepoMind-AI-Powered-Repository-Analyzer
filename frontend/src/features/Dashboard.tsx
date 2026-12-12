@@ -7,12 +7,13 @@ import { Button, Card, ErrorBanner, Input, Spinner, StatusBadge } from '../compo
 
 function AddRepositoryForm() {
   const [url, setUrl] = useState('')
+  const [cloudAi, setCloudAi] = useState(false)
   const [error, setError] = useState('')
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
   const create = useMutation({
-    mutationFn: () => repoApi.create(url),
+    mutationFn: () => repoApi.create(url, cloudAi),
     onSuccess: (repo) => {
       void queryClient.invalidateQueries({ queryKey: ['repositories'] })
       navigate(`/repos/${repo.id}`)
@@ -22,8 +23,8 @@ function AddRepositoryForm() {
 
   return (
     <Card>
-      <h2 className="mb-1 text-sm font-semibold text-slate-300">Add a public GitHub repository</h2>
-      <p className="mb-4 text-xs text-slate-500">
+      <h2 className="mb-1 text-sm font-semibold text-content">Add a public GitHub repository</h2>
+      <p className="mb-4 text-xs text-muted">
         Paste a repository URL, e.g. https://github.com/fastapi/fastapi
       </p>
       {error && <div className="mb-3"><ErrorBanner message={error} /></div>}
@@ -40,6 +41,18 @@ function AddRepositoryForm() {
           {create.isPending ? 'Adding...' : 'Analyze Repository'}
         </Button>
       </form>
+      <label className="mt-3 flex items-start gap-2 text-xs text-muted">
+        <input
+          type="checkbox"
+          checked={cloudAi}
+          onChange={(e) => setCloudAi(e.target.checked)}
+          className="mt-0.5 h-3.5 w-3.5 accent-sky-500"
+        />
+        <span>
+          Allow cloud AI for this repository — its code snippets may be sent to the configured
+          cloud provider (e.g. Groq). Leave unchecked to keep analysis local.
+        </span>
+      </label>
     </Card>
   )
 }
@@ -58,18 +71,18 @@ function RepositoryRow({ repo }: { repo: Repository }) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-surface-border bg-surface-raised px-5 py-4">
       <div className="min-w-0">
-        <Link to={`/repos/${repo.id}`} className="font-medium text-white hover:text-accent">
+        <Link to={`/repos/${repo.id}`} className="font-medium text-content hover:text-accent">
           {repo.display_name}
         </Link>
-        <p className="mt-0.5 truncate text-xs text-slate-500">
+        <p className="mt-0.5 truncate text-xs text-muted">
           {repo.description || 'No description'}
         </p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
           <StatusBadge status={repo.status} />
           {repo.primary_language && <span>{repo.primary_language}</span>}
           {repo.file_count > 0 && <span>{repo.file_count} files</span>}
           {repo.frameworks.slice(0, 4).map((f) => (
-            <span key={f} className="rounded bg-surface-border px-1.5 py-0.5 text-slate-400">{f}</span>
+            <span key={f} className="rounded bg-surface-border px-1.5 py-0.5 text-muted">{f}</span>
           ))}
         </div>
       </div>
@@ -91,13 +104,13 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-8">
       <div>
-        <h1 className="text-xl font-bold text-white">Repositories</h1>
-        <p className="text-sm text-slate-500">Index and analyze your codebases</p>
+        <h1 className="text-xl font-bold text-content">Repositories</h1>
+        <p className="text-sm text-muted">Index and analyze your codebases</p>
       </div>
       <AddRepositoryForm />
       {repos.isLoading && <Spinner label="Loading repositories..." />}
       {repos.data && repos.data.length === 0 && (
-        <p className="rounded-lg border border-dashed border-surface-border p-8 text-center text-sm text-slate-500">
+        <p className="rounded-lg border border-dashed border-surface-border p-8 text-center text-sm text-muted">
           No repositories yet. Add one above to get started.
         </p>
       )}

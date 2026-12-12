@@ -5,10 +5,18 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Semantic tokens driven by CSS variables (see index.css).
+        // Light values are the default; .dark on <html> overrides them.
         surface: {
-          DEFAULT: '#0b0f14',
-          raised: '#111823',
-          border: '#1e2937',
+          DEFAULT: 'rgb(var(--surface) / <alpha-value>)',
+          raised: 'rgb(var(--surface-raised) / <alpha-value>)',
+          border: 'rgb(var(--surface-border) / <alpha-value>)',
+          hover: 'rgb(var(--surface-hover) / <alpha-value>)',
+        },
+        content: {
+          DEFAULT: 'rgb(var(--content) / <alpha-value>)',
+          muted: 'rgb(var(--content-muted) / <alpha-value>)',
+          faint: 'rgb(var(--content-faint) / <alpha-value>)',
         },
         accent: {
           DEFAULT: '#3b82f6',

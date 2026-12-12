@@ -1,9 +1,19 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RepoMind</title>
+    <script>
+      // Apply the persisted theme before first paint to avoid a flash.
+      // Default is light; the store re-applies on hydration if the user chose dark.
+      try {
+        var saved = JSON.parse(localStorage.getItem('repomind-theme') || '{}')
+        if (saved && saved.state && saved.state.theme === 'dark') {
+          document.documentElement.classList.add('dark')
+        }
+      } catch (e) { /* default to light */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -17,12 +17,12 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
     const token = m[0]
     if (token.startsWith('`')) {
       parts.push(
-        <code key={`${keyPrefix}-c${i}`} className="rounded bg-slate-800 px-1 font-mono text-xs text-sky-300">
+        <code key={`${keyPrefix}-c${i}`} className="rounded bg-surface-hover px-1 font-mono text-xs text-sky-600 dark:text-sky-300">
           {token.slice(1, -1)}
         </code>,
       )
     } else {
-      parts.push(<strong key={`${keyPrefix}-b${i}`} className="text-slate-100">{token.slice(2, -2)}</strong>)
+      parts.push(<strong key={`${keyPrefix}-b${i}`} className="text-content">{token.slice(2, -2)}</strong>)
     }
     last = m.index + token.length
     i += 1
@@ -49,14 +49,14 @@ function Markdown({ text }: { text: string }) {
       out.push(
         <table key={`t${i}`} className="mb-3 w-full text-left text-xs">
           <thead>
-            <tr className="border-b border-surface-border text-slate-400">
+            <tr className="border-b border-surface-border text-muted">
               {header.map((h, hi) => <th key={hi} className="py-1 pr-4">{inline(h, `h${hi}`)}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.map((r, ri) => (
-              <tr key={ri} className="border-b border-slate-800/60">
-                {r.map((c, ci) => <td key={ci} className="py-1 pr-4 text-slate-300">{inline(c, `r${ri}c${ci}`)}</td>)}
+              <tr key={ri} className="border-b border-surface-border">
+                {r.map((c, ci) => <td key={ci} className="py-1 pr-4 text-content">{inline(c, `r${ri}c${ci}`)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -65,21 +65,21 @@ function Markdown({ text }: { text: string }) {
       continue
     }
     if (line.startsWith('### ')) {
-      out.push(<h4 key={i} className="mb-1 mt-3 text-sm font-semibold text-slate-200">{inline(line.slice(4), `h4${i}`)}</h4>)
+      out.push(<h4 key={i} className="mb-1 mt-3 text-sm font-semibold text-content">{inline(line.slice(4), `h4${i}`)}</h4>)
     } else if (line.startsWith('## ')) {
-      out.push(<h3 key={i} className="mb-2 mt-3 text-base font-semibold text-slate-100">{inline(line.slice(3), `h3${i}`)}</h3>)
+      out.push(<h3 key={i} className="mb-2 mt-3 text-base font-semibold text-content">{inline(line.slice(3), `h3${i}`)}</h3>)
     } else if (line.startsWith('- ')) {
       out.push(
-        <p key={i} className="ml-4 text-sm text-slate-300 before:mr-2 before:text-slate-600 before:content-['•']">
+        <p key={i} className="ml-4 text-sm text-content before:mr-2 before:text-faint before:content-['•']">
           {inline(line.slice(2), `li${i}`)}
         </p>,
       )
     } else if (line.startsWith('_') && line.endsWith('_') && line.length > 2) {
-      out.push(<p key={i} className="text-xs italic text-slate-500">{line.slice(1, -1)}</p>)
+      out.push(<p key={i} className="text-xs italic text-muted">{line.slice(1, -1)}</p>)
     } else if (line.trim() === '') {
       // spacing handled by margins
     } else {
-      out.push(<p key={i} className="text-sm text-slate-300">{inline(line, `p${i}`)}</p>)
+      out.push(<p key={i} className="text-sm text-content">{inline(line, `p${i}`)}</p>)
     }
     i += 1
   }
@@ -96,17 +96,17 @@ export function DocsView() {
 
   if (docs.isLoading) return <Spinner label="Generating documentation from the index..." />
   if (docs.isError)
-    return <p className="text-sm text-slate-500">Documentation becomes available after indexing completes.</p>
+    return <p className="text-sm text-muted">Documentation becomes available after indexing completes.</p>
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Generated deterministically from the indexed repository — every statement traces back to
         indexed facts. Last generated for snapshot {docs.data!.generated_at_version.slice(0, 8)}.
       </p>
       {docs.data!.sections.map((section: DocSection) => (
         <Card key={section.title}>
-          <h2 className="mb-3 text-base font-semibold text-white">{section.title}</h2>
+          <h2 className="mb-3 text-base font-semibold text-content">{section.title}</h2>
           <Markdown text={section.markdown} />
         </Card>
       ))}

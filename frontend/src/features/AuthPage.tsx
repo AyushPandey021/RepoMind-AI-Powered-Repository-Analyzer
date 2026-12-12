@@ -33,8 +33,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="flex h-screen items-center justify-center bg-surface">
       <div className="w-96">
-        <h1 className="mb-1 text-center text-2xl font-bold text-white">RepoMind</h1>
-        <p className="mb-8 text-center text-sm text-slate-500">
+        <h1 className="mb-1 text-center text-2xl font-bold text-content">RepoMind</h1>
+        <p className="mb-8 text-center text-sm text-muted">
           {mode === 'login' ? 'Sign in to your workspace' : 'Create your workspace account'}
         </p>
         <form onSubmit={submit} className="space-y-4 rounded-lg border border-surface-border bg-surface-raised p-6">
@@ -51,7 +51,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           <Button type="submit" disabled={busy} className="w-full">
             {busy ? 'Working...' : mode === 'login' ? 'Sign in' : 'Create account'}
           </Button>
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-muted">
             {mode === 'login' ? (
               <>No account yet? <a className="text-accent hover:underline" href="/register">Register</a></>
             ) : (

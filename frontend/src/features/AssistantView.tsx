@@ -14,11 +14,11 @@ interface Turn {
 function Citations({ answer }: { answer: AssistantAnswer }) {
   if (!answer.citations.length) return null
   return (
-    <div className="mt-3 border-t border-slate-800 pt-2">
-      <p className="text-xs font-medium text-slate-500">Sources</p>
+    <div className="mt-3 border-t border-surface-border pt-2">
+      <p className="text-xs font-medium text-muted">Sources</p>
       <ul className="mt-1 space-y-0.5">
         {answer.citations.map((c, i) => (
-          <li key={i} className="font-mono text-xs text-sky-400">
+          <li key={i} className="font-mono text-xs text-sky-600 dark:text-sky-400">
             {c.file_path}
             {c.line != null ? `:${c.line}` : ''}
           </li>
@@ -71,14 +71,14 @@ export function AssistantView() {
   return (
     <div className="flex h-full flex-col gap-4">
       {providers.isSuccess && !anyConfigured && (
-        <div className="rounded-md border border-amber-800/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-300">
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300">
           No AI providers are configured. Configure a provider in Settings to enable AI answers.
           Static code intelligence features remain fully available.
         </div>
       )}
       <Card className="flex-1 overflow-y-auto">
         {turns.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center text-sm text-slate-500">
+          <div className="flex h-full items-center justify-center text-center text-sm text-muted">
             Ask a question about this repository, e.g. "How does authentication work?"
             or "Where is the user registration API implemented?"
           </div>
@@ -86,16 +86,16 @@ export function AssistantView() {
           <div className="space-y-4">
             {turns.map((turn, i) => (
               <div key={i} className="space-y-1">
-                <p className="text-sm font-medium text-slate-300">{turn.question}</p>
+                <p className="text-sm font-medium text-content">{turn.question}</p>
                 {turn.error && <ErrorBanner message={turn.error} />}
                 {turn.answer && (
-                  <div className="rounded-md bg-slate-900/60 p-3">
-                    <p className="whitespace-pre-wrap text-sm text-slate-200">{turn.answer.answer}</p>
+                  <div className="rounded-md bg-surface-hover p-3">
+                    <p className="whitespace-pre-wrap text-sm text-content">{turn.answer.answer}</p>
                     <Citations answer={turn.answer} />
                     {turn.answer.uncertainty_note && (
                       <p className="mt-2 text-xs text-amber-500">{turn.answer.uncertainty_note}</p>
                     )}
-                    <p className="mt-2 text-xs text-slate-600">
+                    <p className="mt-2 text-xs text-faint">
                       {turn.answer.provider} / {turn.answer.model} &middot; {turn.answer.latency_ms} ms
                     </p>
                   </div>
@@ -103,7 +103,7 @@ export function AssistantView() {
               </div>
             ))}
             {busy && (
-              <div className="flex items-center gap-2 text-sm text-slate-500">
+              <div className="flex items-center gap-2 text-sm text-muted">
                 <Spinner /> Retrieving context and generating answer...
               </div>
             )}

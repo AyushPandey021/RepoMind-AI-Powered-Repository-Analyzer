@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useParams } from 'react-router-dom'
 import { repoApi } from '../api/endpoints'
 import { ErrorBanner, Spinner, StatusBadge } from '../components/ui'
@@ -16,7 +16,15 @@ const TABS = [
 
 export default function RepoDetail() {
   const { repoId } = useParams<{ repoId: string }>()
+  const queryClient = useQueryClient()
   const repo = useQuery({ queryKey: ['repo', repoId], queryFn: () => repoApi.get(repoId!) })
+  const toggleCloud = useMutation({
+    mutationFn: (enabled: boolean) => repoApi.update(repoId!, { cloud_ai_allowed: enabled }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['repo', repoId], updated)
+      void queryClient.invalidateQueries({ queryKey: ['repositories'] })
+    },
+  })
   const status = useQuery({
     queryKey: ['repo-status', repoId],
     queryFn: () => repoApi.status(repoId!),
@@ -37,11 +45,23 @@ export default function RepoDetail() {
     <div className="mx-auto max-w-6xl p-8">
       <div className="mb-6">
         <div className="flex items-center gap-3">
-          <h1 className="text-xl font-bold text-white">{repo.data!.display_name}</h1>
+          <h1 className="text-xl font-bold text-content">{repo.data!.display_name}</h1>
           <StatusBadge status={repo.data!.status} />
+          <button
+            onClick={() => toggleCloud.mutate(!repo.data!.cloud_ai_allowed)}
+            disabled={toggleCloud.isPending}
+            title="Allow sending code snippets to cloud AI providers for this repository"
+            className={`rounded px-2 py-0.5 text-xs font-medium ${
+              repo.data!.cloud_ai_allowed
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400'
+                : 'bg-surface-border text-muted hover:text-content'
+            }`}
+          >
+            Cloud AI {repo.data!.cloud_ai_allowed ? 'ON' : 'OFF'}
+          </button>
         </div>
         {repo.data!.description && (
-          <p className="mt-1 text-sm text-slate-500">{repo.data!.description}</p>
+          <p className="mt-1 text-sm text-muted">{repo.data!.description}</p>
         )}
         <a href={repo.data!.github_url} target="_blank" rel="noreferrer"
            className="mt-1 inline-block text-xs text-accent hover:underline">
@@ -50,8 +70,8 @@ export default function RepoDetail() {
       </div>
 
       {indexing && (
-        <div className="mb-6 rounded-lg border border-blue-800 bg-blue-950/40 p-4">
-          <div className="mb-2 flex items-center justify-between text-sm text-blue-200">
+        <div className="mb-6 rounded-lg border border-blue-300 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950/40">
+          <div className="mb-2 flex items-center justify-between text-sm text-blue-700 dark:text-blue-200">
             <span>{job!.stage || job!.status}...</span>
             <span>{job!.progress}%</span>
           </div>
@@ -72,7 +92,7 @@ export default function RepoDetail() {
             end={tab.end}
             className={({ isActive }) =>
               `-mb-px border-b-2 px-4 py-2 text-sm ${
-                isActive ? 'border-accent text-white' : 'border-transparent text-slate-500 hover:text-slate-300'
+                isActive ? 'border-accent text-content' : 'border-transparent text-muted hover:text-content'
               }`
             }
           >

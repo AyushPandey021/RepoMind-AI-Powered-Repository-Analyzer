@@ -20,8 +20,8 @@ export function Button({
 }) {
   const styles = {
     primary: 'bg-accent hover:bg-accent-hover text-white',
-    secondary: 'bg-surface-border hover:bg-slate-700 text-slate-200',
-    danger: 'bg-red-800 hover:bg-red-700 text-white',
+    secondary: 'bg-surface-border text-content hover:bg-surface-hover',
+    danger: 'bg-red-600 hover:bg-red-700 text-white dark:bg-red-800 dark:hover:bg-red-700',
   }
   return (
     <button
@@ -40,29 +40,29 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...rest}
-      className={`w-full rounded-md border border-surface-border bg-surface px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:border-accent focus:outline-none ${className}`}
+      className={`w-full rounded-md border border-surface-border bg-surface px-3 py-2 text-sm text-content placeholder-content-faint focus:border-accent focus:outline-none ${className}`}
     />
   )
 }
 
 export function Spinner({ label }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-sm text-slate-400">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-accent" />
+    <div className="flex items-center gap-2 text-sm text-muted">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-content-faint border-t-accent" />
       {label ?? 'Loading...'}
     </div>
   )
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  ready: 'bg-green-900/40 text-green-300 border-green-700',
-  failed: 'bg-red-900/40 text-red-300 border-red-700',
-  queued: 'bg-slate-800 text-slate-300 border-slate-600',
-  fetching: 'bg-blue-900/40 text-blue-300 border-blue-700',
-  scanning: 'bg-blue-900/40 text-blue-300 border-blue-700',
-  parsing: 'bg-yellow-900/40 text-yellow-300 border-yellow-700',
-  indexing: 'bg-yellow-900/40 text-yellow-300 border-yellow-700',
-  pending: 'bg-slate-800 text-slate-300 border-slate-600',
+  ready: 'bg-green-100 text-green-800 border-green-300 dark:bg-green-900/40 dark:text-green-300 dark:border-green-700',
+  failed: 'bg-red-100 text-red-800 border-red-300 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
+  queued: 'bg-surface-hover text-muted border-surface-border',
+  fetching: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
+  scanning: 'bg-blue-100 text-blue-800 border-blue-300 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
+  parsing: 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-900/40 dark:text-yellow-300 dark:border-yellow-700',
+  indexing: 'bg-yellow-100 text-yellow-800 border-yellow-300 dark:bg-yellow-900/40 dark:text-yellow-300 dark:border-yellow-700',
+  pending: 'bg-surface-hover text-muted border-surface-border',
 }
 
 export function StatusBadge({ status }: { status: string }) {
@@ -75,7 +75,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="rounded-md border border-red-800 bg-red-950/50 px-4 py-3 text-sm text-red-300">
+    <div className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/50 dark:text-red-300">
       {message}
     </div>
   )

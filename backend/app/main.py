@@ -12,9 +12,10 @@ from app.workers.queue import job_queue
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # SQLite dev path: create tables directly; Postgres deployments use Alembic.
-    if settings.database_url.startswith("sqlite"):
-        Base.metadata.create_all(bind=engine)
+    # Ensure the schema exists on any database backend. Alembic migrations
+    # remain the upgrade path once they are introduced; create_all is
+    # idempotent and only creates missing tables.
+    Base.metadata.create_all(bind=engine)
     job_queue.start()
     yield
     # nothing to tear down: queue dies with the loop

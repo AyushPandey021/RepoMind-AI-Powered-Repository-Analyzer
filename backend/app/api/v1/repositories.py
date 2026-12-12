@@ -25,6 +25,9 @@ router = APIRouter(prefix="/repositories", tags=["repositories"])
 
 class CreateRepositoryRequest(BaseModel):
     url: str = Field(min_length=10, max_length=500)
+    # Per-repository opt-in for cloud AI providers (server-side CLOUD_AI_ENABLED
+    # must also be true). Source code is only sent to cloud models when this is set.
+    cloud_ai_allowed: bool = False
 
 
 class RepositoryOut(BaseModel):
@@ -113,6 +116,7 @@ def create_repository(
     repo = Repository(
         owner_id=user.id, github_url=parsed.url, repo_owner=parsed.owner, repo_name=parsed.name,
         default_branch=parsed.branch or "main", display_name=f"{parsed.owner}/{parsed.name}",
+        cloud_ai_allowed=body.cloud_ai_allowed,
     )
     db.add(repo)
     db.flush()
@@ -146,6 +150,20 @@ def list_repositories(user: User = Depends(get_current_user),
 def get_repository(repo_id: str, user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> RepositoryOut:
     return _repo_out(db, _get_owned_repo(db, repo_id, user))
+
+
+class UpdateRepositoryRequest(BaseModel):
+    cloud_ai_allowed: bool
+
+
+@router.patch("/{repo_id}", response_model=RepositoryOut)
+def update_repository(repo_id: str, body: UpdateRepositoryRequest,
+                      user: User = Depends(get_current_user),
+                      db: Session = Depends(get_db)) -> RepositoryOut:
+    repo = _get_owned_repo(db, repo_id, user)
+    repo.cloud_ai_allowed = body.cloud_ai_allowed
+    db.commit()
+    return _repo_out(db, repo)
 
 
 @router.delete("/{repo_id}", status_code=status.HTTP_204_NO_CONTENT)

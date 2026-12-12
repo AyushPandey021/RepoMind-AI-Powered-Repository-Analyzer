@@ -29,7 +29,10 @@ export const authApi = {
 export const repoApi = {
   list: () => api.get<Repository[]>('/api/v1/repositories'),
   get: (id: string) => api.get<Repository>(`/api/v1/repositories/${id}`),
-  create: (url: string) => api.post<Repository>('/api/v1/repositories', { url }),
+  create: (url: string, cloudAiAllowed = false) =>
+    api.post<Repository>('/api/v1/repositories', { url, cloud_ai_allowed: cloudAiAllowed }),
+  update: (id: string, body: { cloud_ai_allowed: boolean }) =>
+    api.patch<Repository>(`/api/v1/repositories/${id}`, body),
   remove: (id: string) => api.delete<void>(`/api/v1/repositories/${id}`),
   reanalyze: (id: string) => api.post<Repository>(`/api/v1/repositories/${id}/reanalyze`),
   status: (id: string) => api.get<JobStatus>(`/api/v1/repositories/${id}/status`),
