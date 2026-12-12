@@ -9,7 +9,9 @@ import type {
   ImpactReport,
   JobStatus,
   Repository,
+  RepoOverview,
   RepoStats,
+  ProviderStatusMap,
   SearchResults,
   Symbol,
   TestInventory,
@@ -24,6 +26,9 @@ export const authApi = {
     api.post<{ access_token: string; refresh_token: string; user: { id: string; email: string; role: string } }>(
       '/api/v1/auth/login', { email, password }),
   me: () => api.get<{ id: string; email: string; role: string }>('/api/v1/auth/me'),
+  guest: () =>
+    api.post<{ access_token: string; refresh_token: string; user: { id: string; email: string; role: string } }>(
+      '/api/v1/auth/guest'),
 }
 
 export const repoApi = {
@@ -52,6 +57,7 @@ export const intelApi = {
   endpoints: (id: string) => api.get<Endpoint[]>(`/api/v1/repos/${id}/endpoints`),
   models: (id: string) => api.get<DbModel[]>(`/api/v1/repos/${id}/models`),
   stats: (id: string) => api.get<RepoStats>(`/api/v1/repos/${id}/stats`),
+  overview: (id: string) => api.get<RepoOverview>(`/api/v1/repos/${id}/overview`),
   graph: (id: string) => api.get<GraphPayload>(`/api/v1/repos/${id}/graph`),
   impact: (id: string, path: string, explain = false) =>
     api.get<ImpactReport>(`/api/v1/repos/${id}/impact/${encodeURIComponent(path)}?explain=${explain}`),
@@ -66,6 +72,6 @@ export const intelApi = {
 export const assistantApi = {
   ask: (id: string, question: string, sessionId?: string) =>
     api.post<AssistantAnswer>(`/api/v1/repos/${id}/assistant/query`, { question, session_id: sessionId }),
-  providerStatus: () => api.get<Record<string, { configured: boolean; cloud: boolean; healthy?: boolean }>>(
+  providerStatus: () => api.get<ProviderStatusMap>(
     '/api/v1/repositories/x/assistant/providers/status'),
 }

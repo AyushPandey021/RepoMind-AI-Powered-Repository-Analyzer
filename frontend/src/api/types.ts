@@ -114,6 +114,19 @@ export interface RepoStats {
   layers: Record<string, number>
 }
 
+export interface RepoOverview {
+  readme: { path: string; excerpt: string } | null
+  directories: { dir: string; files: number; bytes: number; languages: [string, number][] }[]
+  largest_files: { path: string; size_bytes: number; language: string }[]
+  total_files: number
+  code_files: number
+  doc_files: number
+}
+
+export type ProviderStatusMap = Record<string, { configured: boolean; cloud: boolean; healthy?: boolean }> & {
+  _cloud_enabled?: boolean
+}
+
 export interface TestFile {
   path: string
   language: string

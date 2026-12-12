@@ -1,5 +1,6 @@
-"""Authentication endpoints: register, login, refresh, me."""
+"""Authentication endpoints: register, login, guest, refresh, me."""
 import re
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
@@ -62,6 +63,28 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)) -> TokenRespo
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
     user = User(email=body.email.lower(), password_hash=hash_password(body.password))
+    db.add(user)
+    db.commit()
+    return TokenResponse(
+        access_token=create_access_token(user.id),
+        refresh_token=create_refresh_token(user.id),
+        user=UserOut.model_validate(user),
+    )
+
+
+@router.post("/guest", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def guest(db: Session = Depends(get_db)) -> TokenResponse:
+    """Create a throwaway guest account — authentication is optional.
+
+    The password hash is a random secret nobody knows, so the account cannot be
+    logged into from another browser. Data created under it behaves exactly like
+    a normal account (user-scoped repositories, usage logs).
+    """
+    user = User(
+        email=f"guest-{secrets.token_hex(6)}@guest.local",
+        password_hash=hash_password(secrets.token_hex(32)),
+        role="guest",
+    )
     db.add(user)
     db.commit()
     return TokenResponse(

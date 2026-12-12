@@ -32,7 +32,10 @@ export function SettingsPage() {
       )}
       {providers.data && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {Object.entries(providers.data).map(([name, status]) => (
+          {Object.entries(providers.data)
+            .filter((pair): pair is [string, { configured: boolean; cloud: boolean; healthy?: boolean }] =>
+              !pair[0].startsWith('_'))
+            .map(([name, status]) => (
             <Card key={name} className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-medium capitalize text-content">{name}</span>

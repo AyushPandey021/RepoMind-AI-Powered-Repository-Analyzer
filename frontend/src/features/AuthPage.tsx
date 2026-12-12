@@ -30,6 +30,20 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     }
   }
 
+  async function continueAsGuest() {
+    setError('')
+    setBusy(true)
+    try {
+      const tokens = await authApi.guest()
+      setAuth(tokens)
+      navigate('/')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start a guest session')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="flex h-screen items-center justify-center bg-surface">
       <div className="w-96">
@@ -57,6 +71,17 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             ) : (
               <>Already registered? <a className="text-accent hover:underline" href="/login">Sign in</a></>
             )}
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-surface-border" />
+            <span className="text-xs text-faint">or</span>
+            <span className="h-px flex-1 bg-surface-border" />
+          </div>
+          <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={continueAsGuest}>
+            Continue as guest
+          </Button>
+          <p className="text-center text-xs text-faint">
+            Guest sessions are saved in this browser; register later to keep them.
           </p>
         </form>
       </div>

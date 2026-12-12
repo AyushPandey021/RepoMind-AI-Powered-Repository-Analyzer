@@ -120,8 +120,8 @@ class ModelRouter:
             if resp.ok:
                 return resp, provider
             last = resp
-            if not provider.is_cloud:
-                break  # ollama down and nothing else allowed -> stop here
+            # keep walking the chain: a local provider being down must not block
+            # an eligible cloud fallback — only stop when nothing eligible remains
         raise ProviderUnavailable(
             "All AI providers unavailable: " + (last.error if last else "none configured"))
 

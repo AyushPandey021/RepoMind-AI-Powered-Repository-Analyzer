@@ -4,12 +4,23 @@ import { useParams } from 'react-router-dom'
 import { intelApi, repoApi } from '../api/endpoints'
 import { Card, ErrorBanner, Input, Spinner } from '../components/ui'
 
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`
+}
+
 export function Overview() {
   const { repoId } = useParams<{ repoId: string }>()
   const repo = useQuery({ queryKey: ['repo', repoId], queryFn: () => repoApi.get(repoId!) })
   const stats = useQuery({
     queryKey: ['repo-stats', repoId],
     queryFn: () => intelApi.stats(repoId!),
+    retry: false,
+  })
+  const overview = useQuery({
+    queryKey: ['repo-overview', repoId],
+    queryFn: () => intelApi.overview(repoId!),
     retry: false,
   })
 
@@ -25,10 +36,11 @@ export function Overview() {
     { label: 'DB models', value: s.models },
     { label: 'Test files', value: s.test_files },
   ]
+  const o = overview.data
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((c) => (
           <Card key={c.label} className="text-center">
             <p className="text-2xl font-bold text-content">{c.value}</p>
@@ -36,6 +48,7 @@ export function Overview() {
           </Card>
         ))}
       </div>
+
       <div className="grid grid-cols-2 gap-6">
         <Card>
           <h3 className="mb-3 text-sm font-semibold text-content">Languages</h3>
@@ -49,6 +62,11 @@ export function Overview() {
               </div>
             </div>
           ))}
+          {o && (o.code_files > 0 || o.doc_files > 0) && (
+            <p className="mt-3 border-t border-surface-border pt-2 text-xs text-muted">
+              {o.code_files} code file{o.code_files === 1 ? '' : 's'} &middot; {o.doc_files} doc file{o.doc_files === 1 ? '' : 's'}
+            </p>
+          )}
         </Card>
         <Card>
           <h3 className="mb-3 text-sm font-semibold text-content">Frameworks &amp; technologies</h3>
@@ -60,8 +78,74 @@ export function Overview() {
               <p className="text-xs text-muted">None detected</p>
             )}
           </div>
+          {s.layers && Object.keys(s.layers).length > 0 && (
+            <>
+              <h3 className="mb-2 mt-4 text-sm font-semibold text-content">Layers</h3>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(s.layers).map(([layer, count]) => (
+                  <span key={layer} className="rounded bg-surface-border px-2 py-1 text-xs text-content">
+                    {layer}: {count}
+                  </span>
+                ))}
+              </div>
+            </>
+          )}
         </Card>
       </div>
+
+      {o && (
+        <div className="grid grid-cols-2 gap-6">
+          <Card>
+            <h3 className="mb-3 text-sm font-semibold text-content">
+              Directory breakdown <span className="ml-1 text-xs font-normal text-muted">top-level</span>
+            </h3>
+            {o.directories.length === 0 ? (
+              <p className="text-xs text-muted">No files indexed.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {o.directories.map((d) => (
+                  <li key={d.dir} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="truncate font-mono text-content" title={d.dir}>{d.dir}</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {d.languages.map(([lang]) => (
+                        <span key={lang} className="rounded bg-surface-border px-1.5 py-0.5 text-[10px] text-muted">{lang}</span>
+                      ))}
+                      <span className="text-muted">{d.files} file{d.files === 1 ? '' : 's'}</span>
+                      <span className="text-faint">{formatBytes(d.bytes)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card>
+            <h3 className="mb-3 text-sm font-semibold text-content">Largest files</h3>
+            {o.largest_files.length === 0 ? (
+              <p className="text-xs text-muted">No files indexed.</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {o.largest_files.map((f) => (
+                  <li key={f.path} className="flex items-center justify-between gap-3 text-xs">
+                    <span className="truncate font-mono text-content" title={f.path}>{f.path}</span>
+                    <span className="shrink-0 text-muted">{formatBytes(f.size_bytes)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {o?.readme && (
+        <Card>
+          <h3 className="mb-3 text-sm font-semibold text-content">
+            README <span className="ml-1 font-mono text-xs font-normal text-muted">{o.readme.path}</span>
+          </h3>
+          <pre className="max-h-96 overflow-y-auto whitespace-pre-wrap font-mono text-xs leading-5 text-muted">
+            {o.readme.excerpt}
+          </pre>
+        </Card>
+      )}
     </div>
   )
 }

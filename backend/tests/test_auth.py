@@ -72,3 +72,22 @@ class TestTokens:
 class TestHealth:
     def test_health(self, client):
         assert client.get("/health").json()["status"] == "ok"
+
+
+class TestGuest:
+    def test_guest_creates_usable_account(self, client):
+        r = client.post("/api/v1/auth/guest")
+        assert r.status_code == 201
+        body = r.json()
+        assert body["user"]["role"] == "guest"
+        assert body["user"]["email"].endswith("@guest.local")
+        assert body["access_token"]
+
+        me = client.get("/api/v1/auth/me", headers={
+            "Authorization": f"Bearer {body['access_token']}"})
+        assert me.status_code == 200
+
+    def test_guest_accounts_are_unique(self, client):
+        a = client.post("/api/v1/auth/guest").json()["user"]["email"]
+        b = client.post("/api/v1/auth/guest").json()["user"]["email"]
+        assert a != b

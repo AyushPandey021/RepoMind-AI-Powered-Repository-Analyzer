@@ -254,3 +254,50 @@ def repo_stats(repo_id: str, user: User = Depends(get_current_user),
     graph = RepoGraph(version.id, db)
     return {"files": files, "symbols": symbols, "endpoints": endpoints,
             "models": models, "test_files": test_files, "layers": graph.layer_stats()}
+
+
+@router.get("/overview")
+def repo_overview(repo_id: str, user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> dict:
+    """Rich overview payload: README preview, directory breakdown, largest files."""
+    version = _latest_version(db, repo_id)
+    rows = db.scalars(
+        select(RepositoryFile).where(RepositoryFile.version_id == version.id)
+    ).all()
+
+    readme = next(
+        (f for f in rows if f.path.lower() in ("readme.md", "readme.markdown", "readme")),
+        None,
+    )
+    readme_out = None
+    if readme:
+        excerpt = readme.content[:4000]
+        if len(readme.content) > 4000:
+            excerpt += "\n\n_...truncated — open the Files tab for the full content._"
+        readme_out = {"path": readme.path, "excerpt": excerpt}
+
+    dir_stats: dict[str, dict] = {}
+    for f in rows:
+        top = f.path.split("/")[0] if "/" in f.path else "."
+        entry = dir_stats.setdefault(top, {"dir": top, "files": 0, "bytes": 0, "languages": {}})
+        entry["files"] += 1
+        entry["bytes"] += f.size_bytes
+        if f.language:
+            entry["languages"][f.language] = entry["languages"].get(f.language, 0) + 1
+    directories = sorted(dir_stats.values(), key=lambda d: -d["files"])[:12]
+    for d in directories:
+        d["languages"] = sorted(d["languages"].items(), key=lambda kv: -kv[1])[:3]
+
+    largest = sorted(rows, key=lambda f: -f.size_bytes)[:8]
+    largest_out = [{"path": f.path, "size_bytes": f.size_bytes, "language": f.language}
+                   for f in largest]
+
+    code_files = sum(1 for f in rows if f.language and f.language != "markdown")
+    return {
+        "readme": readme_out,
+        "directories": directories,
+        "largest_files": largest_out,
+        "total_files": len(rows),
+        "code_files": code_files,
+        "doc_files": len(rows) - code_files,
+    }

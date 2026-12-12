@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
-import { assistantApi } from '../api/endpoints'
+import { assistantApi, repoApi } from '../api/endpoints'
 import type { AssistantAnswer } from '../api/types'
 import { Button, Card, ErrorBanner, Input, Spinner } from '../components/ui'
 
@@ -43,10 +43,24 @@ export function AssistantView() {
     queryKey: ['assistant-providers'],
     queryFn: assistantApi.providerStatus,
   })
+  const repo = useQuery({ queryKey: ['repo', repoId], queryFn: () => repoApi.get(repoId) })
 
-  const anyConfigured = providers.data
-    ? Object.values(providers.data).some((p) => p.configured)
-    : true
+  const providerList = providers.data
+    ? (Object.entries(providers.data) as [string, { configured: boolean; cloud: boolean; healthy?: boolean }][])
+        .filter(([key]) => !key.startsWith('_'))
+    : []
+  const anyConfigured = providerList.some(([, p]) => p.configured)
+  const cloudOnlyConfigured =
+    anyConfigured && providerList.every(([, p]) => !p.configured || p.cloud)
+  const cloudGloballyOff = providers.data?._cloud_enabled === false
+  const cloudRepoOff = repo.data ? !repo.data.cloud_ai_allowed : false
+
+  const EXAMPLES = [
+    'How does authentication work?',
+    'Where is the main entry point?',
+    'Which files handle API requests?',
+    'Summarize the project structure.',
+  ]
 
   async function ask(e: React.FormEvent) {
     e.preventDefault()
@@ -72,15 +86,40 @@ export function AssistantView() {
     <div className="flex h-full flex-col gap-4">
       {providers.isSuccess && !anyConfigured && (
         <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300">
-          No AI providers are configured. Configure a provider in Settings to enable AI answers.
-          Static code intelligence features remain fully available.
+          No AI providers are configured. Install and start Ollama locally, or set an API key
+          (e.g. GROQ_API_KEY in backend/.env with CLOUD_AI_ENABLED=true). Static code
+          intelligence features remain fully available.
+        </div>
+      )}
+      {providers.isSuccess && cloudOnlyConfigured && cloudGloballyOff && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300">
+          Only cloud AI providers are configured, but CLOUD_AI_ENABLED=false in backend/.env.
+          Set it to true and restart the backend to enable cloud answers.
+        </div>
+      )}
+      {providers.isSuccess && cloudOnlyConfigured && !cloudGloballyOff && cloudRepoOff && (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-300">
+          Only cloud AI providers are configured, but Cloud AI is OFF for this repository.
+          Click the &quot;Cloud AI OFF&quot; button in the header to allow cloud answers for it.
         </div>
       )}
       <Card className="flex-1 overflow-y-auto">
         {turns.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-center text-sm text-muted">
-            Ask a question about this repository, e.g. "How does authentication work?"
-            or "Where is the user registration API implemented?"
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+            <p className="text-sm text-muted">
+              Ask a question about this repository — answers are grounded in indexed source code.
+            </p>
+            <div className="flex max-w-md flex-wrap justify-center gap-2">
+              {EXAMPLES.map((ex) => (
+                <button
+                  key={ex}
+                  onClick={() => setQuestion(ex)}
+                  className="rounded-full border border-surface-border bg-surface px-3 py-1.5 text-xs text-muted hover:bg-surface-hover hover:text-content"
+                >
+                  {ex}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
